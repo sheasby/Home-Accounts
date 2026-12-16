@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home accounts</title>
+<meta name="x-search" content="A household finance app for three properties: monthly payment registers for two bank accounts, municipal account, levy and utility tracking per property, prepaid electricity and municipal water meter monitoring. You record bills, mark payments as paid, see what is due or overdue and export reports to Excel or PDF. It looks like a clean bookkeeping dashboard with a green header band, editable month-by-month grids and simple bar charts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e6f1ea);--mut:light-dark(#5a6168,#97ab9f);--line:light-dark(#e2e6e4,#1c3127);--mist:light-dark(#eafaf2,#0c2118);--card:light-dark(#ffffff,#0a1a12);--sig:#00a862;--sigd:light-dark(#007a47,#3fd08e);--red:light-dark(#c62828,#ff7b72);--redbg:light-dark(#fdecea,#3a1513);--amb:light-dark(#9a5b00,#ffc25c);--ambbg:light-dark(#fff4de,#33260b);--okbg:light-dark(#e3f7ec,#0f2e1f);--p-soetdoring:#00a862;--p-carissa:#2f6fdb;--p-bridles:#e08a00;--p-general:#8a8f98}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.1;margin:0}
+h2{font-size:clamp(24px,3.4vw,34px)}h3{font-size:19px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+a{color:var(--sigd)}
+header{background:var(--sig);color:#fff}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 0 8px}
+.top h1{font-size:clamp(26px,4vw,36px);flex:1}
+.top .sub{opacity:.9;font-size:14px}
+nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:0;scrollbar-width:thin}
+nav a{flex:none;color:#fff;text-decoration:none;padding:10px 13px;border-radius:10px 10px 0 0;font-weight:500;font-size:15px;opacity:.88}
+nav a:hover{opacity:1;background:rgba(255,255,255,.14)}
+nav a[aria-current=page]{background:var(--bg);color:var(--ink);opacity:1}
+nav .n{display:inline-block;background:#fff;color:#0b0b10;border-radius:10px;font-size:12px;padding:0 6px;margin-left:5px}
+nav a[aria-current=page] .n{background:var(--sig);color:#fff}
+main{padding:22px 0 60px}
+.note{background:var(--ambbg);color:var(--amb);padding:10px 14px;border-radius:10px;margin:0 0 16px}
+.hero{background:var(--mist);border-radius:16px;padding:22px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px;margin-bottom:18px}
+.hero .big{font-family:"Space Grotesk";font-size:clamp(34px,6vw,54px);line-height:1.02;font-weight:600}
+.hero .lbl{color:var(--mut);font-size:14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--line);margin:0 0 22px}
+.kpis div{padding:12px 14px 12px 0}
+.kpis b{display:block;font-family:"Space Grotesk";font-size:24px;font-weight:500}
+.kpis span{color:var(--mut);font-size:13px}
+.kpis .bad b{color:var(--red)}.kpis .ok b{color:var(--sigd)}
+section{margin:26px 0}
+.sh{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.sh h3{flex:1}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px}
+.panel{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--card)}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:18px}
+label{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:44px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid var(--sig);outline-offset:1px}
+button{font:inherit;font-size:15px;font-weight:500;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--sig);border-color:var(--sig);color:#fff}
+button.sm{min-height:34px;padding:4px 10px;font-size:14px}
+button.link{border:0;background:none;color:var(--sigd);padding:4px 6px;min-height:34px}
+button:disabled{opacity:.5;cursor:default}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-weight:600;font-size:13px;color:var(--mut);white-space:nowrap}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
+.pill{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.st-Paid{background:var(--okbg);color:var(--sigd)}.st-Due{background:var(--ambbg);color:var(--amb)}.st-Overdue{background:var(--redbg);color:var(--red)}.st-Outstanding{background:var(--line);color:var(--ink)}
+.tag{font-size:12px;color:var(--mut)}
+.warn{color:var(--amb);font-weight:600}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+/* grid editor */
+.sheet{border:1px solid var(--line);border-radius:12px}
+.sheet table{font-size:14px;min-width:1100px}
+.sheet th,.sheet td{padding:4px 6px;white-space:nowrap}
+.sheet td:first-child,.sheet th:first-child{position:sticky;left:0;background:var(--card);z-index:1;min-width:200px;max-width:240px;white-space:normal}
+.sheet input{width:92px;min-height:34px;padding:4px 6px;text-align:right;font-size:14px;border-color:transparent;background:transparent;font-variant-numeric:tabular-nums}
+.sheet input:hover{border-color:var(--line)}
+.sheet input:focus{border-color:var(--sig);background:var(--card)}
+.sheet input.txt{text-align:left;width:120px}
+.sheet tr.g td{background:var(--mist);font-weight:600;padding-top:8px}
+.sheet tr.g td:first-child{background:var(--mist)}
+.sheet tr.sub td{font-weight:600;border-top:1px solid var(--mut)}
+.sheet tr.grand td{font-weight:700;border-top:2px solid var(--ink);background:var(--mist)}
+.sheet tr.grand td:first-child{background:var(--mist)}
+.sheet tr.feed td{font-size:13px}
+.bars{display:flex;align-items:end;gap:6px;height:220px;padding-top:22px}
+.bars .c{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:end;position:relative}
+.bars .stk{width:100%;max-width:46px;display:flex;flex-direction:column-reverse;border-radius:5px 5px 0 0;overflow:hidden}
+.bars .v{font-size:11.5px;color:var(--mut);white-space:nowrap;margin-bottom:3px}
+.bars .m{font-size:12px;color:var(--mut);margin-top:4px}
+.bars .thr{position:absolute;left:-3px;right:-3px;border-top:2px dashed var(--red)}
+.hbar{display:grid;grid-template-columns:120px minmax(0,1fr) 110px;gap:10px;align-items:center;margin:8px 0;font-size:14.5px}
+.hbar .t{height:20px;border-radius:5px}
+.hbar .n{text-align:right;font-variant-numeric:tabular-nums}
+.keys{display:flex;gap:14px;flex-wrap:wrap;font-size:13.5px;color:var(--mut)}
+.flag{border-left:4px solid var(--amb);padding:10px 14px;background:var(--card);border-radius:0 10px 10px 0;margin:10px 0;border-top:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.flag.done{border-left-color:var(--sig);opacity:.75}
+.flag h4{margin:0 0 4px;font-size:16px}
+.flag p{margin:4px 0;font-size:14.5px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:20;padding:14px}
+.dlg{background:var(--bg);color:var(--ink);border-radius:16px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.dlg h3{margin-bottom:10px}
+.dlg .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin:12px 0}
+.dlg .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30;font-size:14.5px;max-width:90vw}
+.monthnav{display:flex;align-items:center;gap:8px}
+.monthnav b{font-family:"Space Grotesk";font-size:20px;font-weight:500;min-width:150px;text-align:center}
+.status-big{font-family:"Space Grotesk";font-size:clamp(26px,4vw,38px);line-height:1.1}
+.chk{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px}
+.chk input{min-height:auto;width:18px;height:18px}
+.muted{color:var(--mut)}
+@media(max-width:760px){.hero{grid-template-columns:1fr}.hbar{grid-template-columns:90px minmax(0,1fr) 96px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}.stack td.n{text-align:start}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="wrap">
+<div class="top"><h1>Home accounts</h1><span class="sub" id="today"></span><button class="sm" id="exportBtn" style="background:#fff;color:#0b0b10;border-color:#fff">Export</button></div>
+<nav id="nav" aria-label="Sections"></nav>
+</div></header>
+<main class="wrap"><div id="msg"></div><div id="view"><p class="muted">Loading your accounts…</p></div></main>
+<div id="layer"></div>
+<script src="config.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2=x=>Math.round((+x+Number.EPSILON)*100)/100;
+const grp=s=>s.replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+const fmtN=(x,d=2)=>{if(x==null||x===''||isNaN(x))return '';const [i,f]=Math.abs(+x).toFixed(d).split('.');return (x<0?'−':'')+grp(i)+(f?'.'+f:'')};
+const fmt=(x,d=2)=>x==null||isNaN(x)?'–':(x<0?'−':'')+'R '+fmtN(Math.abs(x),d);
+const pad=n=>String(n).padStart(2,'0');
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MFULL=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const curYM=()=>todayStr().slice(0,7);
+const addM=(ym,n)=>{let [y,m]=ym.split('-').map(Number);m+=n;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y+'-'+pad(m)};
+const ymLabel=ym=>MFULL[+ym.slice(5)-1]+' '+ym.slice(0,4);
+const ymShort=ym=>MN[+ym.slice(5)-1]+' '+ym.slice(2,4);
+const dim=ym=>new Date(+ym.slice(0,4),+ym.slice(5),0).getDate();
+const dParse=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const daysBetween=(a,b)=>Math.round((dParse(b)-dParse(a))/864e5);
+const dShow=s=>{if(!s)return '';const d=dParse(s);return d.getDate()+' '+MN[d.getMonth()]+' '+d.getFullYear()};
+const parseNum=s=>{if(s==null)return null;s=String(s).replace(/[R\s ]/g,'').replace(/−/g,'-').replace(',','.');if(s==='')return null;const n=Number(s);return isNaN(n)?undefined:n};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)||uid();
+
+let sb=null,me=null,db=null,S={cfg:null,mod:{},obl:{},water:{list:[]},prepaid:{buys:[],bals:[]},flags:{list:[]},audit:{}};
+const exists=new Set();let ready=false,confirmed=false;
+let UI={};try{UI=JSON.parse(localStorage.getItem('homeacc-ui')||'{}')}catch(e){}
+const saveUI=()=>{try{localStorage.setItem('homeacc-ui',JSON.stringify(UI))}catch(e){}};
+if(!UI.f)UI.f={year:curYM().slice(0,4),month:curYM().slice(5),prop:'',bank:'',cat:'',st:''};
+
+/* ---------- storage ---------- */
+const q={};
+function local(col,id){
+  if(col==='cfg')return S.cfg||(S.cfg={});
+  if(col==='mod')return S.mod[id]||(S.mod[id]={});
+  if(col==='obl')return S.obl[id]||(S.obl[id]={});
+  if(col==='water')return S.water;
+  if(col==='prepaid')return S.prepaid;
+  if(col==='flags')return S.flags;
+  if(col==='audit')return S.audit[id]||(S.audit[id]={list:[]});
+}
+function deepMerge(t,p){for(const k in p){const v=p[k];if(v&&typeof v==='object'&&!Array.isArray(v)){if(!t[k]||typeof t[k]!=='object')t[k]={};deepMerge(t[k],v)}else t[k]=v}return t}
+function enqueue(path,fn){q[path]=(q[path]||Promise.resolve()).then(fn).catch(e=>{console.error(e);toast('Could not save this change ('+(e&&e.code||'error')+'). Please try again.')});return q[path]}
+async function sbSave(path){const [col,id]=path.split('/');const {error}=await sb.from('docs').upsert({owner:me.id,path,data:structuredClone(local(col,id)),updated_at:new Date().toISOString()},{onConflict:'owner,path'});if(error)throw {code:error.message}}
+function persist(path,patch){
+  if(!sb||!me)return toast('Please sign in first.');
+  const [col,id]=path.split('/');deepMerge(local(col,id),patch);
+  return enqueue(path,()=>sbSave(path));
+}
+function persistSet(path){
+  if(!sb||!me)return toast('Please sign in first.');
+  return enqueue(path,()=>sbSave(path));
+}
+function audit(area,item,field,from,to,note){
+  const id=curYM();const doc=local('audit',id);
+  doc.list.push({t:new Date().toISOString(),area,item,field,from:from??null,to:to??null,note:note||''});
+  persistSet('audit/'+id);
+}
+
+/* ---------- model helpers ---------- */
+const C=()=>S.cfg;
+const modDef=id=>C().modules.find(m=>m.id===id);
+const propName=id=>id?(C().properties.find(p=>p.id===id)?.name||id):'General';
+const bankName=id=>C().banks.find(b=>b.id===id)?.name||id;
+function mrec(mid,ym){return S.mod[mid+'_'+ym.slice(0,4)]?.m?.[ym.slice(5)]}
+const isv=v=>v!=null&&v!=='';
+function gTotal(mid,ym,g){
+  const r=mrec(mid,ym);if(!r)return null;let s=0,any=false;
+  for(const l of g.lines){const v=r.v?.[l.id];if(isv(v)){s+=+v;any=true}}
+  if(g.vat)s=s*(1+C().vatRate);
+  const a=r.adj?.[g.id];if(isv(a)){s+=+a;any=true}
+  return any?r2(s):null;
+}
+function groupsTotal(mid,ym,gids){const m=modDef(mid);if(!m)return null;let s=0,any=false;for(const g of m.groups)if(gids.includes(g.id)){const t=gTotal(mid,ym,g);if(t!=null){s+=t;any=true}}return any?r2(s):null}
+function oblRec(rid,ym){return S.obl[rid+'_'+ym.slice(0,4)]?.m?.[ym.slice(5)]}
+function dueDate(reg,ym){return ym+'-'+pad(Math.min(reg.dueDay||1,dim(ym)))}
+function resolve(reg,ym){
+  const o=oblRec(reg.id,ym)||{};
+  const calc=reg.src?groupsTotal(reg.src.module,ym,reg.src.groups):null;
+  let est=null;
+  if(calc==null&&reg.estimate){for(let i=1;i<=12;i++){const p=addM(ym,-i);if(p<reg.start)break;const c=reg.src?groupsTotal(reg.src.module,p,reg.src.groups):null;const po=oblRec(reg.id,p);const v=po?.ov??c;if(v!=null){est=v;break}}}
+  let amount=null,source='none';
+  if(isv(o.ov)){amount=+o.ov;source='override'}else if(calc!=null){amount=calc;source='linked'}else if(est!=null){amount=est;source='estimate'}else if(isv(reg.amount)){amount=+reg.amount;source='default'}
+  const paid=isv(o.paid)?+o.paid:null;const due=dueDate(reg,ym);
+  const bal=r2((amount||0)-(paid||0));
+  let st;const td=todayStr();
+  if(paid!=null&&bal<=0.004)st='Paid';
+  else if(td>due)st='Overdue';
+  else if(daysBetween(td,due)<=C().dueSoonDays)st='Due';
+  else st='Outstanding';
+  return {reg,ym,o,calc,est,amount,source,paid,pd:o.pd||null,due,bal:st==='Paid'?0:bal,st,diff:isv(o.ov)&&calc!=null&&Math.abs(+o.ov-calc)>0.004,imported:!!o.imp};
+}
+function regMonths(reg,upto){const out=[];const end=upto||curYM();for(let ym=reg.start;ym<=end;ym=addM(ym,1)){if(reg.end&&ym>reg.end)break;if(!reg.active&&!oblRec(reg.id,ym))continue;out.push(ym)}return out}
+function allObs(){const out=[];for(const reg of C().register)for(const ym of regMonths(reg))out.push(resolve(reg,ym));return out}
+function years(){const ys=new Set([curYM().slice(0,4)]);for(const k in S.mod)ys.add(k.split('_').pop());for(const r of C().register)ys.add(r.start.slice(0,4));return [...ys].sort()}
+
+/* ---------- generation of monthly obligations ---------- */
+function generate(){
+  if(!confirmed)return;const cur=curYM();let n=0;const stamp=new Date().toISOString();const batches={};
+  for(const reg of C().register.filter(r=>r.active)){
+    for(let ym=reg.start;ym<=cur;ym=addM(ym,1)){
+      if(reg.end&&ym>reg.end)break;
+      if(!oblRec(reg.id,ym)){const p='obl/'+reg.id+'_'+ym.slice(0,4);(batches[p]||(batches[p]={reg:reg.id,year:+ym.slice(0,4),m:{}})).m[ym.slice(5)]={gen:stamp};n++}
+    }
+  }
+  for(const p in batches)persist(p,batches[p]);
+  if(n)audit('System','Payment registers','generated',null,n+' obligation'+(n>1?'s':''),'Monthly obligations created for '+ymLabel(cur));
+}
+
+/* ---------- UI plumbing ---------- */
+function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;document.body.append(el);setTimeout(()=>el.remove(),3800)}
+function note(t){$('#msg').innerHTML=t?'<p class="note">'+esc(t)+'</p>':''}
+function dialog(html,onMount){const L=$('#layer');L.innerHTML='<div class="overlay" role="dialog" aria-modal="true"><div class="dlg">'+html+'</div></div>';const d=L.querySelector('.dlg');L.querySelector('.overlay').addEventListener('click',e=>{if(e.target.classList.contains('overlay'))close()});d.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',close));onMount&&onMount(d);setTimeout(()=>d.querySelector('input,select,textarea,button')?.focus(),30);return d}
+function close(){$('#layer').innerHTML=''}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#layer').innerHTML)close()});
+const pill=st=>'<span class="pill st-'+st+'">'+st+'</span>';
+const pdot=id=>'<span class="dot" style="background:var(--p-'+(id&&C().properties.some(p=>p.id===id)?id:'general')+',#8a8f98)"></span>';
+const opt=(v,l,sel)=>'<option value="'+esc(v)+'"'+(String(v)===String(sel)?' selected':'')+'>'+esc(l)+'</option>';
+
+let page='dashboard';
+function routes(){const r=[['dashboard','Dashboard']];for(const b of C().banks)r.push([b.id,b.name]);for(const m of C().modules)r.push([m.id,m.short||m.name]);r.push(['prepaid','Prepaid electricity'],['water','Municipal water'],['review','Review'],['audit','Audit trail'],['settings','Settings']);return r}
+function drawNav(){const open=S.flags.list.filter(f=>f.status!=='resolved').length;$('#nav').innerHTML=routes().map(([id,l])=>'<a href="#'+esc(id)+'"'+(id===page?' aria-current="page"':'')+'>'+esc(l)+(id==='review'&&open?'<span class="n">'+open+'</span>':'')+'</a>').join('')}
+function route(){page=location.hash.slice(1)||'dashboard';render();window.scrollTo(0,0)}
+function render(){
+  if(!S.cfg){$('#view').innerHTML=ready?'<section><h2>No accounts set up yet</h2><p class="muted">Your Supabase database is empty. Load your 2026 history from the data file Claude gave you to start. The file stays on your device and goes only into your own database.</p><label>Choose your data file (home-accounts-data.json)<input type="file" id="seedFile" accept=".json,application/json"></label></section>':'<p class="muted">Loading your accounts…</p>';return}
+  drawNav();
+  const act=document.activeElement?.id;
+  const v=$('#view');
+  if(!routes().some(r=>r[0]===page))page='dashboard';
+  if(page==='dashboard')v.innerHTML=pgDash();
+  else if(C().banks.some(b=>b.id===page))v.innerHTML=pgBank(page);
+  else if(modDef(page))v.innerHTML=pgMod(page);
+  else if(page==='prepaid')v.innerHTML=pgPrepaid();
+  else if(page==='water')v.innerHTML=pgWater();
+  else if(page==='review')v.innerHTML=pgReview();
+  else if(page==='audit')v.innerHTML=pgAudit();
+  else if(page==='settings')v.innerHTML=pgSettings();
+  if(act){const el=document.getElementById(act);if(el&&el.tagName==='INPUT'){el.focus();try{el.select()}catch(e){}}}
+}
+
+/* ---------- dashboard ---------- */
+function filtered(obs,f,ignoreMonth){return obs.filter(o=>(!f.year||o.ym.startsWith(f.year))&&(ignoreMonth||!f.month||o.ym.slice(5)===f.month)&&(!f.prop||(o.reg.property||'')===(f.prop==='general'?'':f.prop))&&(!f.bank||o.reg.bank===f.bank)&&(!f.cat||o.reg.cat===f.cat)&&(!f.st||o.st===f.st))}
+function prepaidByMonth(){const m={};for(const b of S.prepaid.buys){const k=b.date.slice(0,7);const x=m[k]||(m[k]={r:0,kwh:0,ch:0,n:0});x.r+=+b.amount||0;x.kwh+=+b.units||0;x.ch+=+b.charges||0;x.n++}return m}
+function spend(f,ym){ // per property spend for a month incl prepaid
+  const out={};const obs=filtered(allObs(),{...f,month:'',st:''},true).filter(o=>o.ym===ym);
+  for(const o of obs){const p=o.reg.property||'general';out[p]=(out[p]||0)+(o.amount||0)}
+  const pp=C().prepaid;if((!f.bank)&&(!f.cat||f.cat==='Electricity')&&(!f.prop||f.prop===pp.property)){const x=prepaidByMonth()[ym];if(x)out[pp.property]=(out[pp.property]||0)+x.r}
+  return out;
+}
+function pgDash(){
+  const f=UI.f;const obs=allObs();const sel=filtered(obs,f);
+  const per=f.month?ymLabel(f.year+'-'+f.month):'all of '+f.year;
+  const sum=(a,k)=>r2(a.reduce((s,o)=>s+(o[k]||0),0));
+  const tot=sum(sel,'amount'),paid=sum(sel.filter(o=>o.st==='Paid'),'amount'),out=sum(sel.filter(o=>o.st!=='Paid'),'bal');
+  const od=sel.filter(o=>o.st==='Overdue');const due=sel.filter(o=>o.st==='Due');
+  const byBank=C().banks.map(b=>[b,sum(sel.filter(o=>o.reg.bank===b.id),'amount')]);
+  const props=[...C().properties.map(p=>p.id),'general'];
+  const ys=years();
+  let h='<div class="filters">'+
+   '<label>Year<select data-f="year">'+ys.map(y=>opt(y,y,f.year)).join('')+'</select></label>'+
+   '<label>Month<select data-f="month">'+opt('','All months',f.month)+MFULL.map((m,i)=>opt(pad(i+1),m,f.month)).join('')+'</select></label>'+
+   '<label>Property<select data-f="prop">'+opt('','All properties',f.prop)+C().properties.map(p=>opt(p.id,p.name,f.prop)).join('')+opt('general','General',f.prop)+'</select></label>'+
+   '<label>Bank account<select data-f="bank">'+opt('','All accounts',f.bank)+C().banks.map(b=>opt(b.id,b.name,f.bank)).join('')+'</select></label>'+
+   '<label>Category<select data-f="cat">'+opt('','All categories',f.cat)+C().categories.map(c=>opt(c,c,f.cat)).join('')+'</select></label>'+
+   '<label>Status<select data-f="st">'+opt('','Any status',f.st)+['Outstanding','Due','Overdue','Paid'].map(s=>opt(s,s,f.st)).join('')+'</select></label></div>';
+  h+='<div class="hero"><div><div class="lbl">Total payable, '+esc(per)+'</div><div class="big">'+fmt(tot)+'</div><p>'+fmt(paid)+' paid · '+fmt(out)+' still to pay'+(od.length?' · <b style="color:var(--red)">'+od.length+' overdue</b>':'')+'</p></div><div>'+
+   attention(filtered(obs,{...f,month:'',st:''},true).filter(o=>o.st==='Overdue'||o.st==='Due').sort((a,b)=>(a.st==='Overdue'?0:1)-(b.st==='Overdue'?0:1)||a.due.localeCompare(b.due)).slice(0,6))+'</div></div>';
+  h+='<div class="kpis">'+byBank.map(([b,v])=>'<div><b>'+fmt(v)+'</b><span>'+esc(b.name)+'</span></div>').join('')+
+   '<div class="ok"><b>'+sel.filter(o=>o.st==='Paid').length+'</b><span>Payments completed</span></div>'+
+   '<div><b>'+sel.filter(o=>o.st!=='Paid').length+'</b><span>Payments outstanding</span></div>'+
+   '<div class="'+(od.length?'bad':'')+'"><b>'+od.length+'</b><span>Overdue · '+fmt(sum(od,'bal'))+'</span></div>'+
+   '<div><b>'+due.length+'</b><span>Due within '+C().dueSoonDays+' days</span></div></div>';
+  // monthly per property chart
+  const months=[...Array(12)].map((_,i)=>f.year+'-'+pad(i+1)).filter(ym=>ym<=curYM());
+  const data=months.map(ym=>[ym,spend(f,ym)]);
+  const max=Math.max(1,...data.map(([,o])=>Object.values(o).reduce((a,b)=>a+b,0)));
+  const shown=props.filter(p=>!f.prop||p===f.prop);
+  h+='<section class="grid2"><div class="panel"><div class="sh"><h3>Monthly expenditure per property, '+esc(f.year)+'</h3></div><div class="keys">'+shown.map(p=>'<span>'+pdot(p)+esc(propName(p==='general'?'':p))+'</span>').join('')+'</div><div class="bars">'+
+   data.map(([ym,o])=>{const t=Object.values(o).reduce((a,b)=>a+b,0);return '<div class="c" title="'+esc(ymLabel(ym)+': '+fmt(t))+'"><div class="v">'+(t?fmtN(t/1000,1)+'k':'')+'</div><div class="stk" style="height:'+(t/max*100)+'%">'+shown.map(p=>o[p]?'<div style="height:'+(o[p]/t*100)+'%;background:var(--p-'+p+',#8a8f98)"></div>':'').join('')+'</div><div class="m"'+(ym.slice(5)===f.month?' style="color:var(--ink);font-weight:700"':'')+'>'+MN[+ym.slice(5)-1]+'</div></div>'}).join('')+'</div><p class="tag">Includes prepaid electricity purchases. Amounts are in thousands of rand.</p></div>';
+  // comparative
+  const pt={};for(const [ym,o] of data)if(!f.month||ym.slice(5)===f.month)for(const p in o)pt[p]=(pt[p]||0)+o[p];
+  const pmax=Math.max(1,...Object.values(pt));
+  h+='<div class="panel"><div class="sh"><h3>Property comparison, '+esc(per)+'</h3></div>'+shown.map(p=>'<div class="hbar"><span>'+esc(propName(p==='general'?'':p))+'</span><div class="t" style="width:'+((pt[p]||0)/pmax*100)+'%;background:var(--p-'+p+',#8a8f98)"></div><span class="n">'+fmt(pt[p]||0,0)+'</span></div>').join('')+
+   '<h3 style="margin-top:22px">By category</h3>'+catBars(f,sel)+'</div></section>';
+  // prepaid + water
+  const pb=prepaidByMonth();const pm=months.map(ym=>[ym,pb[ym]||{r:0,kwh:0}]);const pmx=Math.max(1,...pm.map(x=>x[1].r));
+  const wb=waterBills(f.year);const wmx=Math.max(C().water.monthlyAlertKl,...wb.map(x=>x.kl||0),1);
+  h+='<section class="grid2"><div class="panel"><div class="sh"><h3>Prepaid electricity</h3><a href="#prepaid">Details</a></div><p class="muted" style="margin:0">'+fmt(pm.reduce((a,x)=>a+x[1].r,0))+' spent on '+fmtN(pm.reduce((a,x)=>a+x[1].kwh,0),1)+' kWh in '+esc(f.year)+'</p><div class="bars" style="height:170px">'+pm.map(([ym,x])=>'<div class="c"><div class="v">'+(x.kwh?fmtN(x.kwh,0)+' kWh':'')+'</div><div class="stk" style="height:'+(x.r/pmx*100)+'%;background:var(--p-soetdoring)"></div><div class="m">'+MN[+ym.slice(5)-1]+'</div></div>').join('')+'</div><p class="tag">Bar height is rand spent; label is kWh bought.</p></div>'+
+   '<div class="panel"><div class="sh"><h3>Municipal water, Soetdoring</h3><a href="#water">Details</a></div>'+waterHeadline()+'<div class="bars" style="height:170px">'+wb.map(x=>'<div class="c"><div class="v">'+(x.kl!=null?x.kl+' kl':'')+'</div><div class="stk" style="height:'+((x.kl||0)/wmx*100)+'%;background:'+(x.alert?'var(--red)':'var(--p-carissa)')+'"></div><div class="m">'+MN[+x.ym.slice(5)-1]+'</div></div>').join('')+'</div><p class="tag">Kilolitres on each municipal bill. Red bars are above your alert level of '+C().water.monthlyAlertKl+' kl.</p></div></section>';
+  // table
+  h+='<section><div class="sh"><h3>Payment obligations, '+esc(per)+'</h3><span class="tag">'+sel.length+' items</span></div>'+oblTable(sel.sort((a,b)=>b.ym.localeCompare(a.ym)||a.due.localeCompare(b.due)),true)+'</section>';
+  return h;
+}
+function catBars(f,sel){const ct={};for(const o of sel)ct[o.reg.cat]=(ct[o.reg.cat]||0)+(o.amount||0);const pp=C().prepaid;if(!f.bank&&(!f.prop||f.prop===pp.property)&&(!f.cat||f.cat==='Electricity')){const pb=prepaidByMonth();for(const k in pb)if(k.startsWith(f.year)&&(!f.month||k.slice(5)===f.month))ct.Electricity=(ct.Electricity||0)+pb[k].r}
+  const mx=Math.max(1,...Object.values(ct));return Object.entries(ct).sort((a,b)=>b[1]-a[1]).map(([c,v])=>'<div class="hbar"><span>'+esc(c)+'</span><div class="t" style="width:'+(v/mx*100)+'%;background:var(--ink);opacity:.75"></div><span class="n">'+fmt(v,0)+'</span></div>').join('')||'<p class="muted">Nothing in this selection.</p>'}
+function attention(list){if(!list.length)return '<p class="lbl">Nothing overdue or due in the next '+C().dueSoonDays+' days.</p>';return '<div class="lbl" style="margin-bottom:6px">Needs attention</div>'+list.map(o=>'<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>'+pill(o.st)+' '+esc(o.reg.name)+' <span class="tag">'+esc(ymShort(o.ym))+', due '+esc(dShow(o.due))+'</span></span><span style="white-space:nowrap">'+fmt(o.bal)+' <button class="sm" data-pay="'+esc(o.reg.id)+'|'+o.ym+'">Pay</button></span></div>').join('')}
+const srcLabel={override:'Entered',linked:'From module',estimate:'Estimate',default:'Default',none:'Awaiting bill'};
+function oblTable(list,showMonth){
+  if(!list.length)return '<p class="muted">No obligations match.</p>';
+  return '<div class="scroll"><table class="stack"><thead><tr>'+(showMonth?'<th>Month</th>':'')+'<th>Account</th><th>Bank</th><th>Property</th><th>Due</th><th class="n">Payable</th><th class="n">Paid</th><th>Paid on</th><th class="n">Balance</th><th>Status</th><th></th></tr></thead><tbody>'+
+  list.map(o=>'<tr>'+(showMonth?'<td>'+esc(ymShort(o.ym))+'</td>':'')+'<td><b>'+esc(o.reg.name)+'</b><br><span class="tag">'+esc(o.reg.payee||'')+(o.reg.method?' · '+esc(o.reg.method):'')+'</span></td><td>'+esc(bankName(o.reg.bank))+'</td><td>'+pdot(o.reg.property)+esc(propName(o.reg.property))+'</td><td>'+esc(dShow(o.due))+'</td><td class="n">'+fmt(o.amount)+'<br><span class="tag'+(o.diff?' warn':'')+'">'+(o.diff?'Differs from module ('+fmt(o.calc)+')':srcLabel[o.source])+'</span></td><td class="n">'+(o.paid!=null?fmt(o.paid):'')+'</td><td>'+(o.pd?esc(dShow(o.pd)):o.paid!=null&&o.imported?'<span class="tag">Imported, date not recorded</span>':'')+'</td><td class="n">'+(o.st==='Paid'?'':fmt(o.bal))+'</td><td>'+pill(o.st)+'</td><td><button class="sm" data-pay="'+esc(o.reg.id)+'|'+o.ym+'">'+(o.st==='Paid'?'Edit':'Record payment')+'</button></td></tr>').join('')+
+  '</tbody></table></div>';
+}
+
+/* ---------- payment dialog ---------- */
+function openPay(rid,ym){
+  const reg=C().register.find(r=>r.id===rid);const o=resolve(reg,ym);
+  const linkedTxt=o.calc!=null?'Linked amount from '+esc(modDef(reg.src.module).name)+': '+fmt(o.calc):o.est!=null?'Estimated from earlier months: '+fmt(o.est):reg.src?'No bill captured yet for this month in '+esc(modDef(reg.src.module).name)+'.':'This account has no linked module; enter the amount for the month.';
+  dialog('<h3>'+esc(reg.name)+', '+esc(ymLabel(ym))+'</h3><p class="muted" style="margin:0">'+esc(bankName(reg.bank))+' · '+esc(reg.payee||'')+' · due '+esc(dShow(o.due))+'</p><p class="tag">'+linkedTxt+'</p>'+
+   (o.paid!=null?'<p class="note" style="margin:8px 0">Already recorded as paid: '+fmt(o.paid)+(o.pd?' on '+esc(dShow(o.pd)):'')+'. Saving replaces that payment record, so the payment is not counted twice.</p>':'')+
+   '<div class="row"><label>Amount payable (leave blank to use the linked amount)<input id="pAmt" inputmode="decimal" value="'+(isv(o.o.ov)?esc(o.o.ov):'')+'" placeholder="'+esc(o.calc??o.est??reg.amount??'')+'"></label></div>'+
+   '<div class="row"><label>Amount paid<input id="pPaid" inputmode="decimal" value="'+(o.paid!=null?esc(o.paid):'')+'"></label><label>Date paid<input id="pDate" type="date" value="'+esc(o.pd||'')+'"></label></div>'+
+   '<label>Note<textarea id="pNote" rows="2">'+esc(o.o.note||'')+'</textarea></label>'+
+   '<div class="acts">'+(o.paid!=null?'<button id="pClear">Clear payment</button>':'')+'<button data-close>Cancel</button><button id="pFull">Paid in full today</button><button class="pri" id="pSave">Save</button></div>',d=>{
+    const save=(fullToday)=>{
+      const ov=parseNum(d.querySelector('#pAmt').value);let paid=parseNum(d.querySelector('#pPaid').value);let pd=d.querySelector('#pDate').value||null;const nt=d.querySelector('#pNote').value.trim();
+      if(ov===undefined||paid===undefined)return toast('Please enter amounts as numbers, for example 1234.56');
+      const amt=ov??o.calc??o.est??reg.amount??0;
+      if(fullToday){paid=r2(amt);pd=todayStr()}
+      if(paid!=null&&!pd)pd=todayStr();
+      const before=oblRec(rid,ym)||{};const patch={};const item=reg.name+', '+ymLabel(ym);
+      const ch=(k,v,lbl)=>{const b=isv(before[k])?before[k]:null;if((b??null)!==(v??null)){patch[k]=v??null;audit(bankName(reg.bank),item,lbl,b,v)}};
+      ch('ov',ov,'Amount payable');ch('paid',paid,'Amount paid');ch('pd',pd,'Date paid');ch('note',nt||null,'Note');
+      if(Object.keys(patch).length){if(isv(before.imp)&&('paid' in patch||'pd' in patch))patch.imp=null;persist('obl/'+rid+'_'+ym.slice(0,4),{reg:rid,year:+ym.slice(0,4),m:{[ym.slice(5)]:patch}})}
+      close();render();toast('Saved');
+    };
+    d.querySelector('#pSave').onclick=()=>save(false);d.querySelector('#pFull').onclick=()=>save(true);
+    const cl=d.querySelector('#pClear');if(cl)cl.onclick=()=>{d.querySelector('#pPaid').value='';d.querySelector('#pDate').value='';save(false)};
+  });
+}
+
+/* ---------- bank register page ---------- */
+function pgBank(bid){
+  const b=C().banks.find(x=>x.id===bid);UI.bm=UI.bm||{};const ym=UI.bm[bid]||curYM();const view=UI.bv?.[bid]||'month';
+  const regs=C().register.filter(r=>r.bank===bid);
+  let h='<div class="sh"><h2 style="flex:1">'+esc(b.name)+' – accounts payable</h2><div class="monthnav"><button class="sm" data-bm="'+bid+'|-1" aria-label="Previous month">‹</button><b>'+esc(ymLabel(ym))+'</b><button class="sm" data-bm="'+bid+'|1" aria-label="Next month"'+(ym>=curYM()?' disabled':'')+'>›</button></div><button class="sm" data-bv="'+bid+'">'+(view==='month'?'Year view':'Month view')+'</button></div>';
+  if(b.note)h+='<p class="muted">'+esc(b.note)+'</p>';
+  if(view==='month'){
+    const list=regs.filter(r=>regMonths(r,ym).includes(ym)).map(r=>resolve(r,ym));
+    const s=k=>r2(list.reduce((a,o)=>a+(o[k]||0),0));
+    h+='<div class="kpis"><div><b>'+fmt(s('amount'))+'</b><span>Total payable</span></div><div class="ok"><b>'+fmt(r2(list.reduce((a,o)=>a+(o.paid||0),0)))+'</b><span>Paid</span></div><div><b>'+fmt(s('bal'))+'</b><span>Still to pay</span></div><div class="'+(list.some(o=>o.st==='Overdue')?'bad':'')+'"><b>'+list.filter(o=>o.st==='Overdue').length+'</b><span>Overdue</span></div></div>';
+    h+=oblTable(list,false);
+    h+='<p class="tag">Obligations are created automatically on the 1st of each month for every active account in the register. Amounts linked to a module update when you capture that month\'s bill. Change the register under <a href="#settings">Settings</a>.</p>';
+  }else{
+    const y=ym.slice(0,4);const ms=[...Array(12)].map((_,i)=>y+'-'+pad(i+1));
+    h+='<div class="sheet scroll"><table><thead><tr><th>Account</th>'+ms.map(m=>'<th class="n">'+MN[+m.slice(5)-1]+'</th>').join('')+'<th class="n">Year</th></tr></thead><tbody>';
+    const colT=ms.map(()=>0);
+    for(const r of regs){let rt=0;h+='<tr><td><b>'+esc(r.name)+'</b><br><span class="tag">'+pdot(r.property)+esc(propName(r.property))+'</span></td>'+ms.map((m,i)=>{if(!regMonths(r).includes(m))return '<td></td>';const o=resolve(r,m);rt+=o.amount||0;colT[i]+=o.amount||0;return '<td class="n"><button class="link" data-pay="'+esc(r.id)+'|'+m+'" title="'+esc(o.st)+'">'+fmtN(o.amount)+'</button><br><span class="pill st-'+o.st+'" style="font-size:11px">'+o.st+'</span></td>'}).join('')+'<td class="n"><b>'+fmtN(rt)+'</b></td></tr>'}
+    h+='<tr class="grand"><td>Total</td>'+colT.map(t=>'<td class="n">'+(t?fmtN(t):'')+'</td>').join('')+'<td class="n">'+fmtN(colT.reduce((a,b)=>a+b,0))+'</td></tr></tbody></table></div>';
+  }
+  return h;
+}
+
+/* ---------- module (property / municipal) page ---------- */
+function pgMod(mid){
+  const m=modDef(mid);UI.my=UI.my||{};const y=UI.my[mid]||curYM().slice(0,4);
+  const ms=[...Array(12)].map((_,i)=>y+'-'+pad(i+1));
+  const feeds=C().register.filter(r=>r.src?.module===mid);
+  let h='<div class="sh"><div style="flex:1"><h2>'+esc(m.name)+'</h2><p class="muted" style="margin:6px 0 0">'+pdot(m.property)+esc(C().properties.find(p=>p.id===m.property)?.full||propName(m.property))+(m.account?' · Account '+esc(m.account):'')+' · Feeds '+feeds.map(r=>esc(bankName(r.bank))+': '+esc(r.name)).join(', ')+'</p></div><label>Year<select data-my="'+mid+'">'+years().map(x=>opt(x,x,y)).join('')+'</select></label></div>';
+  h+='<p class="tag">Type amounts straight into the grid as they appear on the bill. Lines marked “excl. VAT” have 15% VAT added in the subtotal. Use the adjustment rows for credits, rounding and once-off corrections, and say why in the notes row. Every change is kept in the audit trail.</p>';
+  h+='<div class="sheet scroll"><table><thead><tr><th>'+esc(y)+'</th>'+ms.map(x=>'<th class="n">'+MN[+x.slice(5)-1]+'</th>').join('')+'<th class="n">Year</th></tr></thead><tbody>';
+  const cell=(x,key,val,kind)=>'<td><input id="c-'+mid+'-'+x+'-'+key+'" data-cell="'+mid+'|'+x+'|'+kind+'|'+key+'" value="'+(isv(val)?esc(val):'')+'" inputmode="decimal" aria-label="'+esc(key+' '+x)+'"></td>';
+  const grand=ms.map(()=>0),inc=ms.map(()=>0);
+  for(const g of m.groups){
+    const kind=g.kind||'expense';
+    h+='<tr class="g"><td colspan="14">'+esc(g.label)+(g.vat?' <span class="tag">(lines excl. VAT)</span>':'')+(kind==='income'?' <span class="tag">(income, not a payment)</span>':'')+(kind==='memo'?' <span class="tag">(for information, not in totals)</span>':'')+' <button class="link" data-addline="'+mid+'|'+g.id+'">+ line</button></td></tr>';
+    for(const l of g.lines){let yt=0;h+='<tr><td>'+esc(l.label)+'</td>'+ms.map(x=>{const v=mrec(mid,x)?.v?.[l.id];if(isv(v))yt+=+v;return cell(x,l.id,v,'v')}).join('')+'<td class="n">'+(yt?fmtN(yt):'')+'</td></tr>'}
+    h+='<tr><td><i>Adjustment</i></td>'+ms.map(x=>cell(x,g.id,mrec(mid,x)?.adj?.[g.id],'adj')).join('')+'<td></td></tr>';
+    let yt=0;h+='<tr class="sub"><td>'+esc(g.label)+' total'+(g.vat?' incl. VAT':'')+'</td>'+ms.map((x,i)=>{const t=gTotal(mid,x,g);if(t!=null){yt+=t;if(kind==='expense')grand[i]+=t;if(kind==='income')inc[i]+=t}return '<td class="n">'+(t!=null?fmtN(t):'')+'</td>'}).join('')+'<td class="n">'+fmtN(yt)+'</td></tr>';
+  }
+  h+='<tr class="grand"><td>Total expenses</td>'+grand.map(t=>'<td class="n">'+(t?fmtN(t):'')+'</td>').join('')+'<td class="n">'+fmtN(grand.reduce((a,b)=>a+b,0))+'</td></tr>';
+  if(m.groups.some(g=>g.kind==='income'))h+='<tr class="sub"><td>Income less expenses</td>'+ms.map((x,i)=>'<td class="n">'+(inc[i]||grand[i]?fmtN(inc[i]-grand[i]):'')+'</td>').join('')+'<td class="n">'+fmtN(inc.reduce((a,b)=>a+b,0)-grand.reduce((a,b)=>a+b,0))+'</td></tr>';
+  if(m.info?.length){h+='<tr class="g"><td colspan="14">Meter readings and billing details</td></tr>';for(const l of m.info)h+='<tr><td>'+esc(l.label)+'</td>'+ms.map(x=>cell(x,l.id,mrec(mid,x)?.i?.[l.id],'i')).join('')+'<td></td></tr>';
+    if(m.info.some(l=>l.id==='wend'))h+='<tr><td><i>Water used (kl)</i></td>'+ms.map(x=>{const r=mrec(mid,x)?.i;const k=r&&isv(r.wend)&&isv(r.wstart)?r2(r.wend-r.wstart):null;return '<td class="n">'+(k!=null?k:'')+'</td>'}).join('')+'<td></td></tr>'}
+  h+='<tr><td>Notes</td>'+ms.map(x=>'<td><input class="txt" id="c-'+mid+'-'+x+'-note" data-cell="'+mid+'|'+x+'|note|note" value="'+esc(mrec(mid,x)?.note||'')+'" title="'+esc(mrec(mid,x)?.note||'')+'" aria-label="Note '+x+'"></td>').join('')+'<td></td></tr>';
+  h+='<tr class="g"><td colspan="14">Payment register status</td></tr>';
+  for(const r of feeds){h+='<tr class="feed"><td>'+esc(bankName(r.bank))+': '+esc(r.name)+'</td>'+ms.map(x=>{if(!regMonths(r).includes(x))return '<td></td>';const o=resolve(r,x);return '<td class="n"><button class="link" data-pay="'+esc(r.id)+'|'+x+'">'+fmtN(o.amount)+'</button><br><span class="pill st-'+o.st+'" style="font-size:11px">'+o.st+'</span>'+(o.diff?'<br><span class="warn" title="Payable amount was entered by hand and differs from this module ('+esc(fmt(o.calc))+')">≠ module</span>':'')+'</td>'}).join('')+'<td></td></tr>'}
+  h+='</tbody></table></div>';
+  // annual summary
+  h+='<section class="grid2"><div class="panel"><h3>'+esc(y)+' summary</h3><table><tbody>'+m.groups.map(g=>{const t=ms.reduce((a,x)=>a+(gTotal(mid,x,g)||0),0);return '<tr><td>'+esc(g.label)+'</td><td class="n">'+fmt(t)+'</td></tr>'}).join('')+'<tr class="tot"><td>Total expenses</td><td class="n">'+fmt(grand.reduce((a,b)=>a+b,0))+'</td></tr><tr><td>Average per month with a bill</td><td class="n">'+fmt(grand.filter(Boolean).length?grand.reduce((a,b)=>a+b,0)/grand.filter(Boolean).length:0)+'</td></tr></tbody></table></div>'+
+   '<div class="panel"><h3>Monthly total expenses</h3><div class="bars" style="height:180px">'+grand.map((t,i)=>'<div class="c"><div class="v">'+(t?fmtN(t/1000,1)+'k':'')+'</div><div class="stk" style="height:'+(t/Math.max(1,...grand)*100)+'%;background:var(--p-'+m.property+',#8a8f98)"></div><div class="m">'+MN[i]+'</div></div>').join('')+'</div></div></section>';
+  return h;
+}
+
+/* ---------- prepaid ---------- */
+function prepaidPeriods(){
+  const bals=[...S.prepaid.bals].sort((a,b)=>a.date.localeCompare(b.date));const buys=S.prepaid.buys;const out=[];
+  for(let i=1;i<bals.length;i++){const a=bals[i-1],b=bals[i];const bought=buys.filter(x=>x.date>=a.date&&x.date<b.date).reduce((s,x)=>s+(+x.units||0),0);const used=r2(+a.kwh+bought-+b.kwh);const days=daysBetween(a.date,b.date);out.push({from:a.date,to:b.date,start:+a.kwh,bought:r2(bought),end:+b.kwh,used,days,perDay:days?r2(used/days):null})}
+  return out;
+}
+function pgPrepaid(){
+  const pp=C().prepaid;const pb=prepaidByMonth();const ks=Object.keys(pb).sort();
+  const per=prepaidPeriods();
+  let h='<div class="sh"><div style="flex:1"><h2>Prepaid electricity</h2><p class="muted" style="margin:6px 0 0">'+pdot(pp.property)+esc(propName(pp.property))+' · Meter '+esc(pp.account)+'</p></div><button class="pri" data-act="addBuy">Add purchase</button><button data-act="addBal">Add balance reading</button></div>';
+  const tr=ks.reduce((a,k)=>a+pb[k].r,0),tk=ks.reduce((a,k)=>a+pb[k].kwh,0),tc=ks.reduce((a,k)=>a+pb[k].ch,0);
+  h+='<div class="kpis"><div><b>'+fmt(tr)+'</b><span>Spent to date</span></div><div><b>'+fmtN(tk,1)+' kWh</b><span>Units bought</span></div><div><b>'+fmt(tc)+'</b><span>Charges and deductions</span></div><div><b>'+(tk?fmt(tr/tk):'–')+'</b><span>All-in cost per kWh</span></div><div><b>'+(tk?fmt((tr-tc)/tk):'–')+'</b><span>Energy-only cost per kWh</span></div></div>';
+  h+='<section><h3>Monthly summary</h3><div class="scroll"><table class="stack"><thead><tr><th>Month</th><th class="n">Purchases</th><th class="n">Spent</th><th class="n">Charges</th><th class="n">kWh bought</th><th class="n">Per kWh (all-in)</th><th class="n">Per kWh (energy)</th><th class="n">Estimated use</th><th class="n">vs. your estimate</th></tr></thead><tbody>'+
+   ks.map(k=>{const x=pb[k];const pk=per.filter(p=>{const d=dParse(p.to);d.setDate(d.getDate()-1);return d.getFullYear()+'-'+pad(d.getMonth()+1)===k});const usedK=pk.length?r2(pk.reduce((a,p)=>a+p.used,0)):null;return '<tr><td>'+esc(ymLabel(k))+'</td><td class="n">'+x.n+'</td><td class="n">'+fmt(x.r)+'</td><td class="n">'+fmt(x.ch)+'</td><td class="n">'+fmtN(x.kwh,1)+'</td><td class="n">'+(x.kwh?fmt(x.r/x.kwh):'')+'</td><td class="n">'+(x.kwh?fmt((x.r-x.ch)/x.kwh):'')+'</td><td class="n">'+(usedK!=null?fmtN(usedK,1)+' kWh':'')+'</td><td class="n">'+(usedK!=null&&pp.estMonthlyKwh?'<span class="'+(usedK>pp.estMonthlyKwh?'warn':'')+'">'+(usedK>pp.estMonthlyKwh?'+':'')+fmtN(usedK-pp.estMonthlyKwh,1)+' kWh</span>':'')+'</td></tr>'}).join('')+'</tbody></table></div><p class="tag">Estimated use is worked out from balance readings: opening balance plus units bought minus closing balance. A reading taken on the 1st is treated as the balance before that day\'s purchases. Your estimate is '+fmtN(pp.estMonthlyKwh,0)+' kWh a month (change it in Settings).</p></section>';
+  h+='<section class="grid2"><div><h3>Purchases</h3><div class="scroll"><table class="stack"><thead><tr><th>Date</th><th class="n">Amount</th><th class="n">kWh</th><th class="n">Charges</th><th class="n">Per kWh</th><th></th></tr></thead><tbody>'+[...S.prepaid.buys].sort((a,b)=>b.date.localeCompare(a.date)).map(b=>'<tr><td>'+esc(dShow(b.date))+(b.note?'<br><span class="tag">'+esc(b.note)+'</span>':'')+'</td><td class="n">'+fmt(+b.amount)+'</td><td class="n">'+fmtN(+b.units,1)+'</td><td class="n">'+fmt(+b.charges||0)+'</td><td class="n">'+(+b.units?fmt(+b.amount/+b.units):'')+'</td><td><button class="sm" data-ebuy="'+esc(b.id)+'">Edit</button></td></tr>').join('')+'</tbody></table></div></div>'+
+   '<div><h3>Balance readings and use between them</h3><div class="scroll"><table class="stack"><thead><tr><th>Period</th><th class="n">Opening</th><th class="n">Bought</th><th class="n">Closing</th><th class="n">Used</th><th class="n">Per day</th></tr></thead><tbody>'+per.slice().reverse().map(p=>'<tr><td>'+esc(dShow(p.from))+' – '+esc(dShow(p.to))+'</td><td class="n">'+fmtN(p.start,2)+'</td><td class="n">'+fmtN(p.bought,1)+'</td><td class="n">'+fmtN(p.end,2)+'</td><td class="n">'+(p.used<0?'<span class="warn" title="Balance rose more than the purchases recorded: a purchase may be missing">'+fmtN(p.used,1)+' ⚠</span>':fmtN(p.used,1))+'</td><td class="n">'+(p.perDay!=null?fmtN(p.perDay,1):'')+'</td></tr>').join('')+'</tbody></table></div>'+
+   '<p class="tag">Readings: '+[...S.prepaid.bals].sort((a,b)=>b.date.localeCompare(a.date)).map(b=>'<button class="link" data-ebal="'+esc(b.id)+'">'+esc(dShow(b.date))+': '+fmtN(+b.kwh,2)+' kWh</button>').join(' ')+'</p></div></section>';
+  return h;
+}
+function editBuy(id){const b=S.prepaid.buys.find(x=>x.id===id)||{date:todayStr(),amount:'',units:'',charges:'',note:''};
+  dialog('<h3>'+(id?'Edit purchase':'Add prepaid purchase')+'</h3><div class="row"><label>Date<input id="bD" type="date" value="'+esc(b.date)+'"></label><label>Amount paid (R)<input id="bA" inputmode="decimal" value="'+esc(b.amount)+'"></label></div><div class="row"><label>Units received (kWh)<input id="bU" inputmode="decimal" value="'+esc(b.units)+'"></label><label>Charges deducted (R)<input id="bC" inputmode="decimal" value="'+esc(b.charges)+'"></label></div><label>Note<input id="bN" value="'+esc(b.note||'')+'"></label><div class="acts">'+(id?'<button id="bDel">Delete</button>':'')+'<button data-close>Cancel</button><button class="pri" id="bS">Save</button></div>',d=>{
+   d.querySelector('#bS').onclick=()=>{const n={id:id||uid(),date:d.querySelector('#bD').value,amount:parseNum(d.querySelector('#bA').value),units:parseNum(d.querySelector('#bU').value),charges:parseNum(d.querySelector('#bC').value)??0,note:d.querySelector('#bN').value.trim()};
+    if(!n.date||n.amount==null||n.amount===undefined||n.units==null||n.units===undefined||n.charges===undefined)return toast('Please fill in the date, amount and units.');
+    const dup=S.prepaid.buys.find(x=>x.id!==n.id&&x.date===n.date&&+x.amount===n.amount&&+x.units===n.units);
+    if(dup&&!d.dataset.ok){d.dataset.ok=1;return toast('A purchase with the same date, amount and units already exists. Press Save again if this is a second purchase.')}
+    if(id){const i=S.prepaid.buys.findIndex(x=>x.id===id);audit('Prepaid electricity','Purchase '+dShow(n.date),'edited',JSON.stringify(S.prepaid.buys[i]),JSON.stringify(n));S.prepaid.buys[i]=n}else{S.prepaid.buys.push(n);audit('Prepaid electricity','Purchase '+dShow(n.date),'added',null,fmt(n.amount)+' for '+n.units+' kWh')}
+    persistSet('prepaid/log');close();render()};
+   const del=d.querySelector('#bDel');if(del)del.onclick=()=>{if(!d.dataset.del){d.dataset.del=1;del.textContent='Press again to delete';return}S.prepaid.buys=S.prepaid.buys.filter(x=>x.id!==id);audit('Prepaid electricity','Purchase '+dShow(b.date),'deleted',JSON.stringify(b),null);persistSet('prepaid/log');close();render()}})}
+function editBal(id){const b=S.prepaid.bals.find(x=>x.id===id)||{date:todayStr(),kwh:'',note:''};
+  dialog('<h3>'+(id?'Edit balance reading':'Add balance reading')+'</h3><p class="tag">Read the units left on the prepaid meter. If you buy on the same day, take the reading before you load the new token.</p><div class="row"><label>Date<input id="lD" type="date" value="'+esc(b.date)+'"></label><label>Units left on the meter (kWh)<input id="lK" inputmode="decimal" value="'+esc(b.kwh)+'"></label></div><label>Note<input id="lN" value="'+esc(b.note||'')+'"></label><div class="acts">'+(id?'<button id="lDel">Delete</button>':'')+'<button data-close>Cancel</button><button class="pri" id="lS">Save</button></div>',d=>{
+   d.querySelector('#lS').onclick=()=>{const n={id:id||uid(),date:d.querySelector('#lD').value,kwh:parseNum(d.querySelector('#lK').value),note:d.querySelector('#lN').value.trim()};if(!n.date||n.kwh==null||n.kwh===undefined)return toast('Please fill in the date and units.');
+    if(id){const i=S.prepaid.bals.findIndex(x=>x.id===id);audit('Prepaid electricity','Balance '+dShow(n.date),'edited',S.prepaid.bals[i].kwh,n.kwh);S.prepaid.bals[i]=n}else{S.prepaid.bals.push(n);audit('Prepaid electricity','Balance '+dShow(n.date),'added',null,n.kwh+' kWh')}persistSet('prepaid/log');close();render()};
+   const del=d.querySelector('#lDel');if(del)del.onclick=()=>{if(!d.dataset.del){d.dataset.del=1;del.textContent='Press again to delete';return}S.prepaid.bals=S.prepaid.bals.filter(x=>x.id!==id);audit('Prepaid electricity','Balance '+dShow(b.date),'deleted',b.kwh,null);persistSet('prepaid/log');close();render()}})}
+
+/* ---------- water ---------- */
+function waterCost(kl){const rows=[];let prev=0,tot=0;for(const b of C().water.bands){const top=b.upTo==null?Infinity:+b.upTo;const used=Math.max(0,Math.min(kl,top)-prev);rows.push({from:prev,top,rate:+b.rate,used:r2(used),cost:r2(used*b.rate)});tot+=used*b.rate;prev=top;if(kl<=top)break}return {rows,total:r2(tot)}}
+function waterBills(year){const mid=C().water.module;const out=[];const all=[];
+  for(const y of years())for(let i=1;i<=12;i++){const ym=y+'-'+pad(i);if(ym>curYM())break;const r=mrec(mid,ym)?.i;const kl=r&&isv(r.wend)&&isv(r.wstart)?r2(r.wend-r.wstart):null;all.push({ym,kl,start:r?.wstart,end:r?.wend,days:r?.days})}
+  all.forEach((x,i)=>{if(x.kl==null)return;const prev=all.slice(0,i).filter(p=>p.kl!=null).slice(-3);const avg=prev.length?prev.reduce((a,p)=>a+p.kl,0)/prev.length:null;x.avg=avg;x.spike=avg!=null&&x.kl>avg*C().water.spikeFactor&&x.kl>C().water.monthlyAlertKl;x.alert=x.kl>C().water.monthlyAlertKl;x.cost=waterCost(x.kl).total;
+    const mr=mrec(mid,x.ym);const g=modDef(mid)?.groups.find(g=>g.id==='water');x.billed=g?gTotal(mid,x.ym,g):null});
+  return all.filter(x=>!year||x.ym.startsWith(year));}
+function readingsCalc(){const rs=[...S.water.list].sort((a,b)=>a.date.localeCompare(b.date));return rs.map((r,i)=>{const p=rs[i-1];if(!p)return {...r};const used=r2(+r.reading-+p.reading);const days=daysBetween(p.date,r.date);const per30=days?r2(used/days*30):null;return {...r,used,days,per30,alert:per30!=null&&per30>C().water.monthlyAlertKl||used<0}})}
+function waterHeadline(){const rc=readingsCalc();const last=rc[rc.length-1];const wb=waterBills().filter(x=>x.kl!=null);const lb=wb[wb.length-1];
+  let s='';if(last&&last.used!=null)s=last.alert?'<div class="status-big" style="color:var(--red)">Meter moving</div><p class="muted" style="margin:4px 0">'+fmtN(last.used,3)+' kl between your last two readings ('+esc(dShow(last.date))+').</p>':'<div class="status-big" style="color:var(--sigd)">Meter inactive</div><p class="muted" style="margin:4px 0">No movement above your alert level at your last reading, '+esc(dShow(last.date))+'.</p>';
+  else if(lb)s='<div class="status-big" style="color:'+(lb.alert?'var(--red)':'var(--sigd)')+'">'+(lb.alert?'Meter moving':'Meter inactive')+'</div><p class="muted" style="margin:4px 0">Last bill ('+esc(ymLabel(lb.ym))+') shows '+lb.kl+' kl. '+(last?'Add a second reading of your own to check it.':'')+'</p>';
+  else s='<p class="muted">No readings yet.</p>';return s}
+function pgWater(){
+  const w=C().water;const rc=readingsCalc().reverse();const wb=waterBills().filter(x=>x.kl!=null).reverse();
+  UI.wkl=UI.wkl??14;const calc=waterCost(+UI.wkl||0);
+  let h='<div class="sh"><div style="flex:1"><h2>Municipal water monitoring – Soetdoring</h2><p class="muted" style="margin:6px 0 0">Borehole water is the main supply, so the municipal meter should stand still. Any movement is flagged.</p></div><button class="pri" data-act="addRead">Add meter reading</button></div>';
+  h+='<div class="hero"><div>'+waterHeadline()+'<p class="tag">Alert level: more than '+w.monthlyAlertKl+' kl per 30 days, or a bill more than '+w.spikeFactor+'× the average of the previous three. Change these in Settings.</p></div><div><div class="lbl">Bills with consumption above your alert level</div><div class="big" style="font-size:40px">'+wb.filter(x=>x.alert).length+' of '+wb.length+'</div><p class="lbl">Average '+fmtN(wb.reduce((a,x)=>a+x.kl,0)/Math.max(1,wb.length),1)+' kl per bill</p></div></div>';
+  h+='<section class="grid2"><div><h3>Your meter readings</h3>'+(rc.length?'<div class="scroll"><table class="stack"><thead><tr><th>Date</th><th class="n">Reading (kl)</th><th class="n">Used</th><th class="n">Days</th><th class="n">Per 30 days</th><th class="n">Est. cost</th><th></th></tr></thead><tbody>'+rc.map(r=>'<tr><td>'+esc(dShow(r.date))+(r.note?'<br><span class="tag">'+esc(r.note)+'</span>':'')+'</td><td class="n">'+fmtN(+r.reading,3)+'</td><td class="n">'+(r.used!=null?(r.alert?'<span class="warn">'+fmtN(r.used,3)+' ⚠</span>':fmtN(r.used,3)):'<span class="tag">first reading</span>')+'</td><td class="n">'+(r.days??'')+'</td><td class="n">'+(r.per30!=null?fmtN(r.per30,2):'')+'</td><td class="n">'+(r.used>0?fmt(waterCost(r.used).total):'')+'</td><td><button class="sm" data-eread="'+esc(r.id)+'">Edit</button></td></tr>').join('')+'</tbody></table></div>':'<p class="muted">No readings yet.</p>')+'<p class="tag">Take a reading every week or two. Two readings in a row with no movement confirm the meter is inactive.</p></div>'+
+   '<div><h3>Water tariff calculator</h3><label>Kilolitres used<input id="wkl" data-wkl inputmode="decimal" value="'+esc(UI.wkl)+'"></label><table style="margin-top:10px"><thead><tr><th>Band</th><th class="n">Rate per kl</th><th class="n">kl in band</th><th class="n">Cost</th></tr></thead><tbody>'+calc.rows.map(r=>'<tr><td>'+(r.top===Infinity?'Above '+r.from:r.from+' – '+r.top)+' kl</td><td class="n">'+fmt(r.rate)+'</td><td class="n">'+fmtN(r.used,2)+'</td><td class="n">'+fmt(r.cost)+'</td></tr>').join('')+'<tr class="tot"><td colspan="3">Estimated cost</td><td class="n">'+fmt(calc.total)+'</td></tr></tbody></table><p class="tag">'+esc(w.tariffName)+'. Each band is charged only for the kilolitres that fall inside it.</p></div></section>';
+  h+='<section><h3>Consumption on municipal bills</h3><div class="scroll"><table class="stack"><thead><tr><th>Bill month</th><th class="n">Start</th><th class="n">End</th><th class="n">kl used</th><th class="n">Days</th><th class="n">Tariff estimate</th><th class="n">Water billed incl. VAT</th><th>Check</th></tr></thead><tbody>'+wb.map(x=>'<tr><td>'+esc(ymLabel(x.ym))+'</td><td class="n">'+fmtN(+x.start,0)+'</td><td class="n">'+fmtN(+x.end,0)+'</td><td class="n"><b>'+x.kl+'</b></td><td class="n">'+(x.days??'')+'</td><td class="n">'+fmt(x.cost)+'</td><td class="n">'+fmt(x.billed)+'</td><td>'+(x.spike?'<span class="pill st-Overdue">Spike</span> ':'')+(x.alert?'<span class="pill st-Due">Above alert level</span>':'<span class="pill st-Paid">OK</span>')+'</td></tr>').join('')+'</tbody></table></div><p class="tag">Taken from the meter readings on the City of Johannesburg account (edit them on the <a href="#'+esc(w.module)+'">Soetdoring municipal</a> page). The water billed includes the demand management levy and sewer, so it will not match the tariff estimate.</p></section>';
+  return h;
+}
+function editRead(id){const r=S.water.list.find(x=>x.id===id)||{date:todayStr(),reading:'',note:''};
+  dialog('<h3>'+(id?'Edit meter reading':'Add municipal water meter reading')+'</h3><p class="tag">Enter the reading in kilolitres. If the meter shows 6429246 in litres, enter 6429.246.</p><div class="row"><label>Date<input id="rD" type="date" value="'+esc(r.date)+'"></label><label>Reading (kl)<input id="rR" inputmode="decimal" value="'+esc(r.reading)+'"></label></div><label>Note<input id="rN" value="'+esc(r.note||'')+'"></label><div class="acts">'+(id?'<button id="rDel">Delete</button>':'')+'<button data-close>Cancel</button><button class="pri" id="rS">Save</button></div>',d=>{
+   d.querySelector('#rS').onclick=()=>{const n={id:id||uid(),date:d.querySelector('#rD').value,reading:parseNum(d.querySelector('#rR').value),note:d.querySelector('#rN').value.trim()};if(!n.date||n.reading==null||n.reading===undefined)return toast('Please fill in the date and reading.');
+    if(!id&&S.water.list.some(x=>x.date===n.date))return toast('There is already a reading for that date. Edit it instead.');
+    if(id){const i=S.water.list.findIndex(x=>x.id===id);audit('Municipal water','Reading '+dShow(n.date),'edited',S.water.list[i].reading,n.reading);S.water.list[i]=n}else{S.water.list.push(n);audit('Municipal water','Reading '+dShow(n.date),'added',null,n.reading)}
+    persistSet('water/readings');close();render();const rc=readingsCalc().find(x=>x.id===n.id);if(rc?.alert)toast('Alert: the municipal water meter moved '+fmtN(rc.used,3)+' kl since the previous reading.')};
+   const del=d.querySelector('#rDel');if(del)del.onclick=()=>{if(!d.dataset.del){d.dataset.del=1;del.textContent='Press again to delete';return}S.water.list=S.water.list.filter(x=>x.id!==id);audit('Municipal water','Reading '+dShow(r.date),'deleted',r.reading,null);persistSet('water/readings');close();render()}})}
+
+/* ---------- review flags ---------- */
+function pgReview(){const L=S.flags.list;const open=L.filter(f=>f.status!=='resolved'),done=L.filter(f=>f.status==='resolved');
+  const card=f=>'<div class="flag'+(f.status==='resolved'?' done':'')+'"><h4>'+esc(f.title)+'</h4><p class="tag">'+esc(f.area)+(f.month?' · '+esc(f.month):'')+'</p><p>'+esc(f.detail)+'</p>'+(f.ask?'<p><b>Question:</b> '+esc(f.ask)+'</p>':'')+(f.res?'<p><b>Your answer:</b> '+esc(f.res)+'</p>':'')+'<button class="sm" data-flag="'+esc(f.id)+'">'+(f.status==='resolved'?'Reopen':'Resolve')+'</button></div>';
+  return '<h2>Review: points from the spreadsheet</h2><p class="muted">These came up while loading Accounts 2026.xlsx. Nothing was silently fixed: each one says what the app did. Resolve each when you are happy, and add your answer so it stays on record.</p><section><h3>Open ('+open.length+')</h3>'+(open.map(card).join('')||'<p class="muted">Nothing open.</p>')+'</section>'+(done.length?'<section><h3>Resolved ('+done.length+')</h3>'+done.map(card).join('')+'</section>':'');}
+function toggleFlag(id){const f=S.flags.list.find(x=>x.id===id);if(f.status==='resolved'){f.status='open';audit('Review',f.title,'reopened',null,null);persistSet('flags/list');render();return}
+  dialog('<h3>Resolve: '+esc(f.title)+'</h3><label>Your answer or decision<textarea id="fR" rows="3">'+esc(f.res||'')+'</textarea></label><div class="acts"><button data-close>Cancel</button><button class="pri" id="fS">Resolve</button></div>',d=>{d.querySelector('#fS').onclick=()=>{f.res=d.querySelector('#fR').value.trim();f.status='resolved';audit('Review',f.title,'resolved',null,f.res);persistSet('flags/list');close();render()}})}
+
+/* ---------- audit ---------- */
+function auditAll(){return Object.values(S.audit).flatMap(d=>d.list||[]).sort((a,b)=>b.t.localeCompare(a.t))}
+function pgAudit(){const all=auditAll();const qq=(UI.aq||'').toLowerCase();const L=all.filter(e=>!qq||JSON.stringify(e).toLowerCase().includes(qq)).slice(0,400);
+  const show=v=>v==null?'':typeof v==='number'?fmtN(v):String(v).length>80?String(v).slice(0,80)+'…':String(v);
+  return '<div class="sh"><h2 style="flex:1">Audit trail</h2><label>Search<input id="aq" data-aq value="'+esc(UI.aq||'')+'"></label></div><p class="muted">Every change to amounts, payments, readings, settings and review items is recorded here with the old and new value.</p><div class="scroll"><table class="stack"><thead><tr><th>When</th><th>Area</th><th>Item</th><th>Change</th><th>From</th><th>To</th></tr></thead><tbody>'+L.map(e=>'<tr><td>'+esc(new Date(e.t).toLocaleString('en-ZA'))+'</td><td>'+esc(e.area)+'</td><td>'+esc(e.item)+(e.note?'<br><span class="tag">'+esc(e.note)+'</span>':'')+'</td><td>'+esc(e.field)+'</td><td>'+esc(show(e.from))+'</td><td>'+esc(show(e.to))+'</td></tr>').join('')+'</tbody></table></div>'+(all.length>400?'<p class="tag">Showing the latest 400 of '+all.length+'. Export to Excel for the full trail.</p>':'');}
+
+/* ---------- settings ---------- */
+function pgSettings(){const c=C();
+  let h='<h2>Settings</h2><section><div class="sh"><h3>Payment register</h3><button class="pri sm" data-act="addReg">Add account</button></div><p class="muted">Every active account gets an obligation on the 1st of each month. Linked accounts take their amount from a property or municipal module; others use the amount you enter, or carry the previous month forward as an estimate.</p><div class="scroll"><table class="stack"><thead><tr><th>Account</th><th>Bank</th><th>Property</th><th>Category</th><th>Method</th><th>Due day</th><th>Amount from</th><th>Active</th><th></th></tr></thead><tbody>'+
+   c.register.map(r=>'<tr><td><b>'+esc(r.name)+'</b><br><span class="tag">'+esc(r.payee||'')+(r.ref?' · ref '+esc(r.ref):'')+'</span></td><td>'+esc(bankName(r.bank))+'</td><td>'+esc(propName(r.property))+'</td><td>'+esc(r.cat)+'</td><td>'+esc(r.method||'')+'</td><td>'+esc(r.dueDay)+'</td><td>'+(r.src?esc(modDef(r.src.module)?.name)+': '+esc(r.src.groups.map(g=>modDef(r.src.module)?.groups.find(x=>x.id===g)?.label||g).join(', ')):r.amount!=null?'Fixed '+fmt(r.amount):'Entered monthly')+(r.estimate?'<br><span class="tag">Carries last amount forward</span>':'')+'</td><td>'+(r.active?'Yes':'No')+'</td><td><button class="sm" data-ereg="'+esc(r.id)+'">Edit</button></td></tr>').join('')+'</tbody></table></div></section>';
+  h+='<section class="grid2"><div class="panel"><h3>Properties</h3>'+c.properties.map(p=>'<p>'+pdot(p.id)+'<b>'+esc(p.name)+'</b> <span class="tag">'+esc(p.full||'')+' · '+esc(p.kind||'')+'</span></p>').join('')+'<button class="sm" data-act="addProp">Add property</button><p class="tag">A new property gets its own tracking module with levies, utilities, rates and rental income, ready to link to a bank register.</p></div>'+
+   '<div class="panel"><h3>Bank accounts and categories</h3>'+c.banks.map(b=>'<p><b>'+esc(b.name)+'</b> <span class="tag">'+esc(b.acc||'')+'</span></p>').join('')+'<button class="sm" data-act="addBank">Add bank account</button><p style="margin-top:14px">'+c.categories.map(esc).join(' · ')+'</p><button class="sm" data-act="addCat">Add category</button></div></section>';
+  h+='<section class="grid2"><div class="panel"><h3>Alerts and estimates</h3><div class="row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px"><label>“Due soon” window (days)<input data-set="dueSoonDays" inputmode="numeric" value="'+esc(c.dueSoonDays)+'"></label><label>VAT rate (%)<input data-set="vatRate" inputmode="decimal" value="'+esc(r2(c.vatRate*100))+'"></label><label>Water alert level (kl per 30 days)<input data-set="water.monthlyAlertKl" inputmode="decimal" value="'+esc(c.water.monthlyAlertKl)+'"></label><label>Water spike factor (× 3-month average)<input data-set="water.spikeFactor" inputmode="decimal" value="'+esc(c.water.spikeFactor)+'"></label><label>Expected prepaid use (kWh a month)<input data-set="prepaid.estMonthlyKwh" inputmode="decimal" value="'+esc(c.prepaid.estMonthlyKwh)+'"></label></div></div>'+
+   '<div class="panel"><h3>Water tariff bands</h3><label>Tariff name<input data-set="water.tariffName" class="wide" value="'+esc(c.water.tariffName)+'"></label><table style="margin-top:10px"><thead><tr><th>Up to (kl)</th><th class="n">Rate per kl (R)</th></tr></thead><tbody>'+c.water.bands.map((b,i)=>'<tr><td><input data-band="'+i+'|upTo" inputmode="decimal" value="'+esc(b.upTo??'')+'" placeholder="no limit"></td><td class="n"><input data-band="'+i+'|rate" inputmode="decimal" value="'+esc(b.rate)+'"></td></tr>').join('')+'</tbody></table></div></section>';
+  return h;
+}
+function editReg(id){const c=C();const r=c.register.find(x=>x.id===id)||{id:'',bank:c.banks[0].id,name:'',payee:'',property:'',cat:c.categories[0],method:'Monthly',dueDay:1,src:null,amount:null,estimate:true,active:true,start:curYM(),ref:''};
+  const modOpts=opt('','Not linked: enter amounts monthly',r.src?.module||'')+c.modules.map(m=>opt(m.id,m.name,r.src?.module||'')).join('');
+  const grpBoxes=mid=>{const m=modDef(mid);return m?m.groups.filter(g=>(g.kind||'expense')==='expense').map(g=>'<label class="chk"><input type="checkbox" data-g="'+esc(g.id)+'"'+(r.src?.module===mid&&r.src.groups.includes(g.id)?' checked':'')+'>'+esc(g.label)+'</label>').join(''):''};
+  dialog('<h3>'+(id?'Edit account':'Add account to a payment register')+'</h3><div class="row"><label>Account name<input id="gN" value="'+esc(r.name)+'"></label><label>Pay to<input id="gP" value="'+esc(r.payee||'')+'"></label></div><div class="row"><label>Bank account<select id="gB">'+c.banks.map(b=>opt(b.id,b.name,r.bank)).join('')+'</select></label><label>Property<select id="gPr">'+opt('','General (no property)',r.property||'')+c.properties.map(p=>opt(p.id,p.name,r.property||'')).join('')+'</select></label></div><div class="row"><label>Category<select id="gC">'+c.categories.map(x=>opt(x,x,r.cat)).join('')+'</select></label><label>Payment method<select id="gM">'+['Monthly','Debit order','EFT','Card'].map(x=>opt(x,x,r.method)).join('')+'</select></label></div><div class="row"><label>Due day of month<input id="gD" inputmode="numeric" value="'+esc(r.dueDay)+'"></label><label>Reference<input id="gR" value="'+esc(r.ref||'')+'"></label></div><div class="row"><label>Amount comes from<select id="gS">'+modOpts+'</select></label><label>Fixed amount (if not linked)<input id="gA" inputmode="decimal" value="'+esc(r.amount??'')+'"></label></div><div id="gG">'+grpBoxes(r.src?.module)+'</div><div class="row"><label class="chk"><input type="checkbox" id="gE"'+(r.estimate?' checked':'')+'>Carry the last amount forward until this month\'s amount is known</label><label class="chk"><input type="checkbox" id="gAc"'+(r.active?' checked':'')+'>Active</label></div><label>First month<input id="gSt" type="month" value="'+esc(r.start)+'"></label><div class="acts"><button data-close>Cancel</button><button class="pri" id="gSave">Save</button></div>',d=>{
+   d.querySelector('#gS').onchange=e=>{d.querySelector('#gG').innerHTML=grpBoxes(e.target.value).replace(/ checked/g,'')};
+   d.querySelector('#gSave').onclick=()=>{const v=s=>d.querySelector(s).value.trim();const mid=v('#gS');const gs=[...d.querySelectorAll('[data-g]:checked')].map(x=>x.dataset.g);
+    const n={...r,name:v('#gN'),payee:v('#gP'),bank:v('#gB'),property:v('#gPr')||null,cat:v('#gC'),method:v('#gM'),dueDay:Math.max(1,Math.min(31,parseInt(v('#gD'))||1)),ref:v('#gR'),src:mid?{module:mid,groups:gs}:null,amount:parseNum(v('#gA'))??null,estimate:d.querySelector('#gE').checked,active:d.querySelector('#gAc').checked,start:v('#gSt')||curYM()};
+    if(!n.name)return toast('Please give the account a name.');if(mid&&!gs.length)return toast('Choose which part of the module feeds this account.');if(n.amount===undefined)return toast('The fixed amount must be a number.');
+    if(!id){n.id=slug(n.bank+'-'+n.name);while(c.register.some(x=>x.id===n.id))n.id+='-'+uid().slice(0,3);c.register.push(n);audit('Settings','Register: '+n.name,'added',null,bankName(n.bank))}
+    else{const i=c.register.findIndex(x=>x.id===id);for(const k of ['name','payee','bank','property','cat','method','dueDay','ref','amount','estimate','active','start'])if(JSON.stringify(r[k])!==JSON.stringify(n[k]))audit('Settings','Register: '+n.name,k,r[k],n[k]);if(JSON.stringify(r.src)!==JSON.stringify(n.src))audit('Settings','Register: '+n.name,'linked source',JSON.stringify(r.src),JSON.stringify(n.src));c.register[i]=n}
+    persistSet('cfg/main');close();generate();render()}})}
+function addProp(){dialog('<h3>Add property</h3><div class="row"><label>Short name<input id="aN"></label><label>Address<input id="aF"></label></div><label>Type<select id="aK">'+opt('Rental','Rental')+opt('Residence','Residence')+opt('Other','Other')+'</select></label><div class="acts"><button data-close>Cancel</button><button class="pri" id="aS">Add</button></div>',d=>{d.querySelector('#aS').onclick=()=>{const c=C();const name=d.querySelector('#aN').value.trim();if(!name)return toast('Please enter a name.');let id=slug(name);const reserved=['dashboard','prepaid','water','review','audit','settings',...c.banks.map(b=>b.id),...c.modules.map(m=>m.id)];while(reserved.includes(id))id+='-p';
+  c.properties.push({id,name,full:d.querySelector('#aF').value.trim(),kind:d.querySelector('#aK').value});
+  c.modules.push({id,name,short:name,property:id,account:'',groups:[{id:'levy',label:'Levies (debit order)',lines:[{id:'levy',label:'Levies'}]},{id:'utility',label:'Utilities and other charges',lines:[{id:'elec',label:'Electricity'},{id:'water',label:'Water'}]},{id:'rates',label:'City rates',lines:[{id:'rates',label:'Rates and taxes'}]},{id:'income',label:'Rental income',kind:'income',lines:[{id:'rent',label:'Rent'}]}]});
+  audit('Settings','Property: '+name,'added',null,name);persistSet('cfg/main');close();location.hash=id}})}
+function addSimple(kind){dialog('<h3>Add '+(kind==='bank'?'bank account':'category')+'</h3><label>Name<input id="sN"></label>'+(kind==='bank'?'<label style="margin-top:10px">Account description<input id="sA"></label>':'')+'<div class="acts"><button data-close>Cancel</button><button class="pri" id="sS">Add</button></div>',d=>{d.querySelector('#sS').onclick=()=>{const c=C();const n=d.querySelector('#sN').value.trim();if(!n)return;if(kind==='bank'){let id=slug(n);while(routes().some(r=>r[0]===id))id+='-b';c.banks.push({id,name:n,acc:d.querySelector('#sA').value.trim()})}else if(!c.categories.includes(n))c.categories.push(n);audit('Settings',kind==='bank'?'Bank account':'Category','added',null,n);persistSet('cfg/main');close();render()}})}
+function addLine(mid,gid){dialog('<h3>Add a line</h3><label>Line name<input id="lnN"></label><div class="acts"><button data-close>Cancel</button><button class="pri" id="lnS">Add</button></div>',d=>{d.querySelector('#lnS').onclick=()=>{const n=d.querySelector('#lnN').value.trim();if(!n)return;const g=modDef(mid).groups.find(x=>x.id===gid);let id=slug(n);while(g.lines.some(l=>l.id===id)||modDef(mid).groups.some(gg=>gg.id===id))id+='-x';g.lines.push({id,label:n});audit('Settings',modDef(mid).name,'line added',null,g.label+': '+n);persistSet('cfg/main');close();render()}})}
+
+/* ---------- events ---------- */
+const V=$('#view');
+V.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.f!=null){UI.f[t.dataset.f]=t.value;saveUI();render();return}
+  if(t.dataset.my){UI.my[t.dataset.my]=t.value;saveUI();render();return}
+  if(t.dataset.cell){const [mid,ym,kind,key]=t.dataset.cell.split('|');const y=ym.slice(0,4),mm=ym.slice(5);const rec=mrec(mid,ym)||{};
+    let val;if(kind==='note')val=t.value.trim()||null;else{val=parseNum(t.value);if(val===undefined){toast('Please enter a number, for example 1234.56');t.value=isv(rec[kind]?.[key])?rec[kind][key]:'';return}}
+    const old=kind==='note'?rec.note??null:rec[kind]?.[key]??null;if(old===val)return;
+    const patch=kind==='note'?{note:val}:{[kind]:{[key]:val}};
+    persist('mod/'+mid+'_'+y,{module:mid,year:+y,m:{[mm]:patch}});
+    const m=modDef(mid);const lbl=kind==='adj'?'Adjustment: '+(m.groups.find(g=>g.id===key)?.label||key):kind==='note'?'Note':(m.groups.flatMap(g=>g.lines).concat(m.info||[]).find(l=>l.id===key)?.label||key);
+    audit(m.name,ymLabel(ym),lbl,old,val);render();return}
+  if(t.dataset.set){const c=C();const path=t.dataset.set.split('.');let o=c;for(const p of path.slice(0,-1))o=o[p];const k=path[path.length-1];let v=k==='tariffName'?t.value.trim():parseNum(t.value);if(v==null||v===undefined){toast('Please enter a number.');render();return}if(k==='vatRate')v=v/100;const old=o[k];if(old===v)return;o[k]=v;audit('Settings',t.dataset.set,'changed',old,v);persistSet('cfg/main');render();return}
+  if(t.dataset.band){const [i,k]=t.dataset.band.split('|');const b=C().water.bands[+i];const v=parseNum(t.value);if(v===undefined||(k==='rate'&&v==null)){toast('Please enter a number.');render();return}const old=b[k];b[k]=v;audit('Settings','Water tariff band '+(+i+1),k,old,v);persistSet('cfg/main');render();return}
+  if(t.dataset.wkl!=null){UI.wkl=parseNum(t.value)||0;render();return}
+});
+V.addEventListener('input',e=>{const t=e.target;if(t.dataset.aq!=null){UI.aq=t.value;clearTimeout(V._aq);V._aq=setTimeout(()=>{render()},300)}});
+V.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.cell){e.preventDefault();const all=[...V.querySelectorAll('input[data-cell]')];const i=all.indexOf(e.target);const cols=12;(all[i+cols]||all[i+1])?.focus()}});
+document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!S.cfg)return;const d=t.dataset;
+  if(d.pay){const [r,ym]=d.pay.split('|');openPay(r,ym)}
+  else if(d.bm){const [b,n]=d.bm.split('|');UI.bm[b]=addM(UI.bm[b]||curYM(),+n);if(UI.bm[b]>curYM())UI.bm[b]=curYM();saveUI();render()}
+  else if(d.bv){UI.bv=UI.bv||{};UI.bv[d.bv]=(UI.bv[d.bv]||'month')==='month'?'year':'month';saveUI();render()}
+  else if(d.addline){const [m,g]=d.addline.split('|');addLine(m,g)}
+  else if(d.ebuy)editBuy(d.ebuy);else if(d.ebal)editBal(d.ebal);else if(d.eread)editRead(d.eread);
+  else if(d.flag)toggleFlag(d.flag);else if(d.ereg)editReg(d.ereg);
+  else if(d.act==='addBuy')editBuy(null);else if(d.act==='addBal')editBal(null);else if(d.act==='addRead')editRead(null);
+  else if(d.act==='addReg')editReg(null);else if(d.act==='addProp')addProp();else if(d.act==='addBank')addSimple('bank');else if(d.act==='addCat')addSimple('cat');
+});
+window.addEventListener('hashchange',route);
+
+/* ---------- export ---------- */
+const libs={};
+function lib(src){return libs[src]||(libs[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{delete libs[src];no(new Error('load'))};document.head.append(s)}))}
+let dl=null;
+$('#exportBtn').addEventListener('click',()=>{if(!S.cfg)return;const f=UI.f;
+  dialog('<h3>Export a report</h3><div class="row"><label>Year<select id="xY">'+years().map(y=>opt(y,y,f.year)).join('')+'</select></label><label>Month (for the monthly PDF)<select id="xM">'+MFULL.map((m,i)=>opt(pad(i+1),m,f.month||curYM().slice(5))).join('')+'</select></label></div><p class="tag">The Excel workbook has a sheet for each bank register, each module, prepaid electricity, water and the audit trail. The PDF reports use the property, bank, category and status filters set on the dashboard.</p><div class="acts" style="justify-content:flex-start"><button class="pri" id="xX">Excel workbook (year)</button><button id="xP">PDF report (month)</button><button id="xA">PDF report (year)</button></div><div class="acts"><button data-close>Close</button></div>',d=>{
+   const go=async(kind)=>{const y=d.querySelector('#xY').value,m=d.querySelector('#xM').value;try{dl=dl||{save:async({filename,data})=>{const b=data instanceof Blob?data:new Blob([data]);const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=filename;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);return {status:'saved'}}};toast('Preparing file…');
+     if(kind==='x'){await lib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js');const buf=xlsx(y);await dl.save({filename:'Home accounts '+y+'.xlsx',data:buf})}
+     else{await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');await lib('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');const blob=pdf(y,kind==='p'?m:'');await dl.save({filename:'Home accounts '+(kind==='p'?ymLabel(y+'-'+m):y)+'.pdf',data:blob})}
+     close();toast('Saved')}catch(e){console.error(e);toast(e&&e.code==='declined'?'Download cancelled.':'Could not create the file ('+(e&&(e.code||e.message))+').')}};
+   d.querySelector('#xX').onclick=()=>go('x');d.querySelector('#xP').onclick=()=>go('p');d.querySelector('#xA').onclick=()=>go('a')})});
+function xlsx(y){const X=window.XLSX;const wb=X.utils.book_new();const ms=[...Array(12)].map((_,i)=>y+'-'+pad(i+1));
+  const add=(name,rows)=>{const ws=X.utils.aoa_to_sheet(rows);ws['!cols']=rows[0].map((_,i)=>({wch:i===0?34:13}));X.utils.book_append_sheet(wb,ws,name.slice(0,31))};
+  const obs=allObs().filter(o=>o.ym.startsWith(y));
+  add('Obligations',[['Month','Bank','Account','Pay to','Property','Category','Due date','Payable','Amount source','Linked amount','Paid','Date paid','Balance','Status','Note'],...obs.sort((a,b)=>a.ym.localeCompare(b.ym)).map(o=>[o.ym,bankName(o.reg.bank),o.reg.name,o.reg.payee||'',propName(o.reg.property),o.reg.cat,o.due,o.amount,srcLabel[o.source],o.calc,o.paid,o.pd||(o.imported&&o.paid!=null?'not recorded':''),o.st==='Paid'?0:o.bal,o.st,o.o.note||''])]);
+  const props=[...C().properties.map(p=>p.id),'general'];
+  add('Per property',[['Property',...MN,'Year'],...props.map(p=>{const v=ms.map(ym=>r2(spend({...UI.f,prop:'',bank:'',cat:''},ym)[p]||0));return [propName(p==='general'?'':p),...v,r2(v.reduce((a,b)=>a+b,0))]})]);
+  for(const b of C().banks){const regs=C().register.filter(r=>r.bank===b.id);const rows=[['Account',...MN,'Year']];const tot=ms.map(()=>0);for(const r of regs){const v=ms.map((m,i)=>{if(!regMonths(r).includes(m))return null;const a=resolve(r,m).amount;tot[i]+=a||0;return a});rows.push([r.name,...v,r2(v.reduce((a,b)=>a+(b||0),0))])}rows.push(['Total',...tot.map(r2),r2(tot.reduce((a,b)=>a+b,0))]);add(b.name,rows)}
+  for(const m of C().modules){const rows=[[m.name,...MN,'Year']];for(const g of m.groups){rows.push([g.label+(g.vat?' (lines excl. VAT)':'')]);for(const l of g.lines){const v=ms.map(x=>{const a=mrec(m.id,x)?.v?.[l.id];return isv(a)?+a:null});rows.push(['  '+l.label,...v,r2(v.reduce((a,b)=>a+(b||0),0))])}const av=ms.map(x=>{const a=mrec(m.id,x)?.adj?.[g.id];return isv(a)?+a:null});if(av.some(x=>x!=null))rows.push(['  Adjustment',...av,r2(av.reduce((a,b)=>a+(b||0),0))]);const t=ms.map(x=>gTotal(m.id,x,g));rows.push([g.label+' total',...t,r2(t.reduce((a,b)=>a+(b||0),0))])}
+    if(m.info)for(const l of m.info)rows.push([l.label,...ms.map(x=>{const a=mrec(m.id,x)?.i?.[l.id];return isv(a)?+a:null})]);rows.push(['Notes',...ms.map(x=>mrec(m.id,x)?.note||'')]);add(m.short||m.name,rows)}
+  add('Prepaid',[['Date','Amount','kWh','Charges','Per kWh','Note'],...[...S.prepaid.buys].sort((a,b)=>a.date.localeCompare(b.date)).map(b=>[b.date,+b.amount,+b.units,+b.charges||0,b.units?r2(b.amount/b.units):null,b.note||'']),[],['Balance reading date','kWh left','Note'],...[...S.prepaid.bals].sort((a,b)=>a.date.localeCompare(b.date)).map(b=>[b.date,+b.kwh,b.note||''])]);
+  add('Water',[['Bill month','Start','End','kl used','Days','Tariff estimate','Water billed','Above alert'],...waterBills(y).filter(x=>x.kl!=null).map(x=>[x.ym,+x.start,+x.end,x.kl,x.days??null,x.cost,x.billed,x.alert?'Yes':'No']),[],['Reading date','Reading (kl)','Used','Days','Per 30 days','Note'],...readingsCalc().map(r=>[r.date,+r.reading,r.used??null,r.days??null,r.per30??null,r.note||''])]);
+  add('Audit trail',[['When','Area','Item','Change','From','To','Note'],...auditAll().map(e=>[e.t,e.area,e.item,e.field,e.from==null?'':String(e.from),e.to==null?'':String(e.to),e.note||''])]);
+  add('Review points',[['Status','Area','Month','Point','Detail','Question','Answer'],...S.flags.list.map(f=>[f.status,f.area,f.month||'',f.title,f.detail,f.ask||'',f.res||''])]);
+  return X.write(wb,{type:'array',bookType:'xlsx'});}
+function pdf(y,m){const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4'});const f={...UI.f,year:y,month:m,st:''};
+  const title=m?ymLabel(y+'-'+m):'Year '+y;const filt=[f.prop&&'Property: '+propName(f.prop==='general'?'':f.prop),f.bank&&'Bank: '+bankName(f.bank),f.cat&&'Category: '+f.cat].filter(Boolean).join(' · ');
+  doc.setFontSize(18);doc.text('Home accounts – '+title,14,16);doc.setFontSize(10);doc.text('Printed '+dShow(todayStr())+(filt?' · '+filt:''),14,22);
+  const sel=filtered(allObs(),f);const s=k=>r2(sel.reduce((a,o)=>a+(o[k]||0),0));
+  doc.autoTable({startY:27,head:[['Total payable','Paid','Still to pay','Overdue items',...C().banks.map(b=>b.name)]],body:[[fmt(s('amount')),fmt(r2(sel.reduce((a,o)=>a+(o.paid||0),0))),fmt(s('bal')),String(sel.filter(o=>o.st==='Overdue').length),...C().banks.map(b=>fmt(r2(sel.filter(o=>o.reg.bank===b.id).reduce((a,o)=>a+(o.amount||0),0))))]],theme:'grid',headStyles:{fillColor:[0,168,98]}});
+  const ms=m?[y+'-'+m]:[...Array(12)].map((_,i)=>y+'-'+pad(i+1)).filter(x=>x<=curYM());const props=[...C().properties.map(p=>p.id),'general'];
+  doc.autoTable({head:[['Property',...ms.map(ymShort),...(m?[]:['Year'])]],body:props.map(p=>{const v=ms.map(x=>spend(f,x)[p]||0);return [propName(p==='general'?'':p),...v.map(x=>fmtN(x)),...(m?[]:[fmtN(v.reduce((a,b)=>a+b,0))])]}),theme:'grid',headStyles:{fillColor:[11,11,16]},styles:{fontSize:8}});
+  doc.autoTable({head:[['Month','Bank','Account','Property','Due','Payable','Paid','Paid on','Balance','Status']],body:sel.sort((a,b)=>a.ym.localeCompare(b.ym)||a.reg.bank.localeCompare(b.reg.bank)).map(o=>[ymShort(o.ym),bankName(o.reg.bank),o.reg.name,propName(o.reg.property),dShow(o.due),fmtN(o.amount),o.paid!=null?fmtN(o.paid):'',o.pd?dShow(o.pd):'',o.st==='Paid'?'':fmtN(o.bal),o.st]),theme:'striped',headStyles:{fillColor:[0,168,98]},styles:{fontSize:8}});
+  const pb=prepaidByMonth();const pk=Object.keys(pb).filter(k=>k.startsWith(y)&&(!m||k.slice(5)===m)).sort();
+  if(pk.length)doc.autoTable({head:[['Prepaid electricity','Spent','kWh','Charges','Per kWh']],body:pk.map(k=>[ymLabel(k),fmtN(pb[k].r),fmtN(pb[k].kwh,1),fmtN(pb[k].ch),fmtN(pb[k].r/pb[k].kwh)]),theme:'grid',headStyles:{fillColor:[11,11,16]},styles:{fontSize:8}});
+  const wb=waterBills(y).filter(x=>x.kl!=null&&(!m||x.ym.slice(5)===m));
+  if(wb.length)doc.autoTable({head:[['Municipal water (bill)','kl used','Tariff estimate','Water billed','Above alert']],body:wb.map(x=>[ymLabel(x.ym),String(x.kl),fmtN(x.cost),fmtN(x.billed),x.alert?'Yes':'No']),theme:'grid',headStyles:{fillColor:[11,11,16]},styles:{fontSize:8}});
+  return doc.output('blob');}
+
+/* ---------- start (Supabase) ---------- */
+$('#today').textContent='Today: '+dShow(todayStr());
+const SB_URL=(window.HOMEACC||{}).supabaseUrl,SB_KEY=(window.HOMEACC||{}).supabaseKey;
+function signInView(msg){$('#nav').innerHTML='';$('#view').innerHTML='<section style="max-width:420px"><h2>Sign in</h2><p class="muted">Your accounts are stored in your own Supabase database. Only your login can read them.</p>'+(msg?'<p class="note">'+esc(msg)+'</p>':'')+'<form id="li"><label>Email<input id="liE" type="email" autocomplete="username" required></label><label style="margin-top:10px">Password<input id="liP" type="password" autocomplete="current-password" required></label><div class="acts" style="display:flex;gap:10px;margin-top:14px"><button class="pri" type="submit">Sign in</button><button type="button" id="liNew">Create my login</button></div></form></section>';
+  const go=async(create)=>{const email=$('#liE').value.trim(),password=$('#liP').value;if(!email||password.length<8)return toast('Enter your email and a password of at least 8 characters.');const r=create?await sb.auth.signUp({email,password}):await sb.auth.signInWithPassword({email,password});if(r.error)return signInView(r.error.message);if(!r.data.session)return signInView('Check your email to confirm your login, then sign in here.');boot()};
+  $('#li').addEventListener('submit',e=>{e.preventDefault();go(false)});$('#liNew').onclick=()=>go(true)}
+async function boot(){
+  const {data:{session}}=await sb.auth.getSession();if(!session){ready=true;return signInView()}
+  me=session.user;note('');
+  const top=$('.top');if(!$('#outBtn')){const b=document.createElement('button');b.id='outBtn';b.className='sm';b.textContent='Sign out';b.style.cssText='background:transparent;color:#fff;border-color:#fff';b.onclick=async()=>{await sb.auth.signOut();location.reload()};top.append(b)}
+  const {data,error}=await sb.from('docs').select('path,data');
+  if(error){ready=true;note('Your data could not be loaded ('+error.message+'). Reload the page to try again.');return render()}
+  S={cfg:null,mod:{},obl:{},water:{list:[]},prepaid:{buys:[],bals:[]},flags:{list:[]},audit:{}};
+  for(const r of data){const [col,id]=r.path.split('/');exists.add(r.path);const v=r.data;if(col==='cfg')S.cfg=v;else if(col==='mod')S.mod[id]=v;else if(col==='obl')S.obl[id]=v;else if(col==='water')S.water=v;else if(col==='prepaid')S.prepaid=v;else if(col==='flags')S.flags=v;else if(col==='audit')S.audit[id]=v}
+  S.water.list=S.water.list||[];S.prepaid.buys=S.prepaid.buys||[];S.prepaid.bals=S.prepaid.bals||[];S.flags.list=S.flags.list||[];
+  ready=true;confirmed=true;if(S.cfg)generate();route();
+}
+document.addEventListener('change',async e=>{if(e.target.id!=='seedFile'||!e.target.files[0])return;let seed;try{seed=JSON.parse(await e.target.files[0].text())}catch(x){return toast('That file is not a Home accounts data file.')}
+  if(!seed['cfg/main'])return toast('That file is not a Home accounts data file.');
+  const rows=Object.entries(seed).map(([path,data])=>({owner:me.id,path,data}));const {error}=await sb.from('docs').upsert(rows,{onConflict:'owner,path',ignoreDuplicates:true});if(error)return toast('Could not load: '+error.message);
+  toast('Loaded');boot()});
+(async()=>{
+  try{await lib('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js')}catch(e){ready=true;return note('The database library could not load. Check your internet connection and reload.')}
+  if(!SB_URL||!SB_KEY){ready=true;return note('This app is not connected to its database yet. Add the Supabase Project URL and anon key to config.js.')}
+  sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,storageKey:'homeacc-auth'}});
+  boot();
+})();
+}
+</script>
+</body>
+</html>
