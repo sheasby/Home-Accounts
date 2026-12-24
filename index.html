@@ -276,8 +276,8 @@ function bcCheck(m,ym){
 }
 
 /* ---------- invoice to the tenant ---------- */
-// Rent plus the month's electricity, water and refuse. A property without one of these lines leaves it off the invoice.
-const TENANT_LINES=[['rent','Rent'],['elec','Electricity'],['water','Water'],['refuse','Refuse']];
+// Rent plus the month's electricity, water, refuse and exclusive use parking. A property without one of these lines leaves it off the invoice.
+const TENANT_LINES=[['rent','Rent'],['elec','Electricity'],['water','Water'],['refuse','Refuse'],['parking','Exclusive use parking']];
 const isLet=m=>m.groups.some(g=>g.kind==='income'&&g.lines.some(l=>l.id==='rent'));
 const tenantLines=m=>TENANT_LINES.filter(([id])=>m.groups.some(g=>g.lines.some(l=>l.id===id)));
 function tenantInvoice(m,ym){
