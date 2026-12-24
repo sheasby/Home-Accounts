@@ -275,6 +275,17 @@ function bcCheck(m,ym){
   return {groups,total,inv,diff:inv==null?null:r2(inv-(total||0)),refuse:rg?gTotal(m.id,ym,rg):null};
 }
 
+/* ---------- invoice to the tenant ---------- */
+// Rent plus the month's electricity, water and refuse. A property without one of these lines leaves it off the invoice.
+const TENANT_LINES=[['rent','Rent'],['elec','Electricity'],['water','Water'],['refuse','Refuse']];
+const isLet=m=>m.groups.some(g=>g.kind==='income'&&g.lines.some(l=>l.id==='rent'));
+const tenantLines=m=>TENANT_LINES.filter(([id])=>m.groups.some(g=>g.lines.some(l=>l.id===id)));
+function tenantInvoice(m,ym){
+  const v=mrec(m.id,ym)?.v||{};const lines=tenantLines(m).map(([id,label])=>({id,label,amount:isv(v[id])?+v[id]:null}));
+  const missing=lines.filter(l=>l.amount==null);
+  return {lines,missing,total:missing.length===lines.length?null:r2(lines.reduce((a,l)=>a+(l.amount||0),0))};
+}
+
 /* ---------- UI plumbing ---------- */
 function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;document.body.append(el);setTimeout(()=>el.remove(),3800)}
 function note(t){$('#msg').innerHTML=t?'<p class="note">'+esc(t)+'</p>':''}
@@ -451,6 +462,20 @@ function bcPanel(m,ym){
     (rg?'<label class="chk" style="margin:10px 0"><input type="checkbox" data-bcref="'+esc(m.id)+'"'+(m.bcRefuse?' checked':'')+'>Refuse is on this invoice</label>':'')+
     '<label style="margin-top:10px">Total on the statement or invoice'+cellInput(m.id,ym,'bc',c.inv,'inv','Invoice total')+'</label><div aria-live="polite">'+res+'</div></div>';
 }
+function tenantPanel(m,ym){
+  const t=tenantInvoice(m,ym),adj=mrec(m.id,ym)?.adj?.utility;
+  return '<div class="panel" style="margin-top:18px"><h3>Invoice to tenant</h3><table style="margin-top:8px"><tbody>'+
+    t.lines.map(l=>'<tr><td>'+esc(l.label)+'</td><td class="n">'+(l.amount==null?'<span class="tag">not captured yet</span>':fmt(l.amount))+'</td></tr>').join('')+
+    '<tr class="tot"><td>'+(t.missing.length?'Total so far':'Total')+' for '+esc(ymLabel(ym))+'</td><td class="n">'+fmt(t.total)+'</td></tr></tbody></table>'+
+    (isv(adj)&&+adj?'<p class="tag">The utilities adjustment of '+fmt(+adj)+' is not included.</p>':'')+'</div>';
+}
+function tenantYear(m,y,ms){
+  const cols=tenantLines(m),rows=ms.map(ym=>[ym,tenantInvoice(m,ym)]).filter(([,t])=>t.total!=null);
+  const sum=f=>r2(rows.reduce((a,[,t])=>a+(f(t)||0),0));
+  return '<section><div class="sh"><h3>Invoice to tenant, '+esc(y)+'</h3></div>'+(rows.length?'<div class="scroll"><table class="stack"><thead><tr><th>Month</th>'+cols.map(([,l])=>'<th class="n">'+esc(l)+'</th>').join('')+'<th class="n">Invoice total</th></tr></thead><tbody>'+
+    rows.map(([ym,t])=>'<tr><td>'+esc(ymLabel(ym))+'</td>'+t.lines.map(l=>'<td class="n">'+(l.amount==null?'<span class="warn">missing</span>':fmt(l.amount))+'</td>').join('')+'<td class="n"><b>'+fmt(t.total)+'</b>'+(t.missing.length?' <span class="warn">so far</span>':'')+'</td></tr>').join('')+
+    '<tr class="tot"><td>Year</td>'+cols.map((c,i)=>'<td class="n">'+fmt(sum(t=>t.lines[i].amount))+'</td>').join('')+'<td class="n">'+fmt(sum(t=>t.total))+'</td></tr></tbody></table></div><p class="tag">Uses the amounts captured above for each month. Utilities adjustments are not included.</p>':'<p class="muted">No rent or utilities captured for '+esc(y)+' yet.</p>')+'</section>';
+}
 function pgModMonth(mid){
   const m=modDef(mid);const ym=UI.mm?.[mid]||curYM(),pm=addM(ym,-1);const rec=mrec(mid,ym)||{},prv=mrec(mid,pm)||{};
   const feeds=C().register.filter(r=>r.src?.module===mid);const num=v=>isv(v)?fmtN(v):'';
@@ -470,7 +495,8 @@ function pgModMonth(mid){
     if(m.info.some(l=>l.id==='wend')){const u=r=>isv(r.i?.wend)&&isv(r.i?.wstart)?fmtN(r.i.wend-r.i.wstart,0):'';h+='<tr class="sub"><td>Water used (kl)</td><td class="n muted">'+u(prv)+'</td><td class="n">'+u(rec)+'</td></tr>'}}
   h+='</tbody></table></div><label style="margin-top:14px">Notes for '+esc(ymLabel(ym))+cellInput(mid,ym,'note',rec.note,'note','Note')+'</label><p class="tag">Lines marked as carried start at last month\'s amount, so change them if the bill differs. Press Enter to save and move to the next line. Use the adjustment lines for credits and once-off corrections. Every change is kept in the audit trail.</p></div><div class="side">';
   if(hasBC(m))h+=bcPanel(m,ym);
-  h+='<div class="panel"'+(hasBC(m)?' style="margin-top:18px"':'')+'><h3>Payments for '+esc(ymLabel(ym))+'</h3><table style="margin-top:8px"><tbody>'+feeds.filter(r=>regMonths(r,ym).includes(ym)).map(r=>{const o=resolve(r,ym);return '<tr><td>'+esc(r.name)+'<br>'+pill(o.st)+(o.source==='estimate'?' <span class="tag">estimate</span>':'')+(o.diff?' <span class="warn" title="Payable amount was entered by hand and differs from this module ('+esc(fmt(o.calc))+')">≠ module</span>':'')+'</td><td class="n"><button class="link" data-pay="'+esc(r.id)+'|'+ym+'">'+fmt(o.amount)+'</button></td></tr>'}).join('')+'</tbody></table></div></div></div>';
+  if(isLet(m))h+=tenantPanel(m,ym);
+  h+='<div class="panel"'+(hasBC(m)||isLet(m)?' style="margin-top:18px"':'')+'><h3>Payments for '+esc(ymLabel(ym))+'</h3><table style="margin-top:8px"><tbody>'+feeds.filter(r=>regMonths(r,ym).includes(ym)).map(r=>{const o=resolve(r,ym);return '<tr><td>'+esc(r.name)+'<br>'+pill(o.st)+(o.source==='estimate'?' <span class="tag">estimate</span>':'')+(o.diff?' <span class="warn" title="Payable amount was entered by hand and differs from this module ('+esc(fmt(o.calc))+')">≠ module</span>':'')+'</td><td class="n"><button class="link" data-pay="'+esc(r.id)+'|'+ym+'">'+fmt(o.amount)+'</button></td></tr>'}).join('')+'</tbody></table></div></div></div>';
   return h;
 }
 
@@ -503,6 +529,7 @@ function pgModYear(mid){
   // annual summary
   h+='<section class="grid2"><div class="panel"><h3>'+esc(y)+' summary</h3><table><tbody>'+m.groups.map(g=>{const t=ms.reduce((a,x)=>a+(gTotal(mid,x,g)||0),0);return '<tr><td>'+esc(g.label)+'</td><td class="n">'+fmt(t)+'</td></tr>'}).join('')+'<tr class="tot"><td>Total expenses</td><td class="n">'+fmt(grand.reduce((a,b)=>a+b,0))+'</td></tr><tr><td>Average per month with a bill</td><td class="n">'+fmt(grand.filter(Boolean).length?grand.reduce((a,b)=>a+b,0)/grand.filter(Boolean).length:0)+'</td></tr></tbody></table></div>'+
    '<div class="panel"><h3>Monthly total expenses</h3><div class="bars" style="height:180px">'+grand.map((t,i)=>'<div class="c"><div class="v">'+(t?fmtN(t/1000,1)+'k':'')+'</div><div class="stk" style="height:'+(t/Math.max(1,...grand)*100)+'%;background:var(--p-'+m.property+',#8a8f98)"></div><div class="m">'+MN[i]+'</div></div>').join('')+'</div></div></section>';
+  if(isLet(m))h+=tenantYear(m,y,ms);
   return h;
 }
 
