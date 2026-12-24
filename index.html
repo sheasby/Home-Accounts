@@ -275,6 +275,22 @@ function bcCheck(m,ym){
   return {groups,total,inv,diff:inv==null?null:r2(inv-(total||0)),refuse:rg?gTotal(m.id,ym,rg):null};
 }
 
+/* ---------- prepaid electricity paid back by the tenant's supplier ---------- */
+// The tenant buys prepaid from another company, which keeps its percentage and pays the rest to the owner at month end.
+// The payback is an income line, compared with the electricity the Body Corporate charges for the same month.
+const PAYBACK={bridles:{charge:'elec',line:'prepaid',label:'Prepaid electricity received'}};
+function addPaybackLines(){
+  if(!confirmed)return;let n=0;
+  for(const id in PAYBACK){const m=modDef(id),g=m?.groups.find(x=>x.kind==='income');const {line,label}=PAYBACK[id];
+    if(!g||g.lines.some(l=>l.id===line))continue;
+    g.lines.push({id:line,label});audit('Settings',m.name,'line added',null,g.label+': '+label);n++}
+  if(n)persistSet('cfg/main');
+}
+function payback(m,ym){
+  const p=PAYBACK[m.id],v=mrec(m.id,ym)?.v||{};const charge=isv(v[p.charge])?+v[p.charge]:null,got=isv(v[p.line])?+v[p.line]:null;
+  return {charge,got,diff:charge==null||got==null?null:r2(got-charge)};
+}
+
 /* ---------- invoice to the tenant ---------- */
 // Rent plus the month's electricity, water, refuse and exclusive use parking. A property without one of these lines leaves it off the invoice.
 const TENANT_LINES=[['rent','Rent'],['elec','Electricity'],['water','Water'],['refuse','Refuse'],['parking','Exclusive use parking']];
@@ -471,6 +487,19 @@ function tenantPanel(m,ym){
     '<tr class="tot"><td>'+(t.missing.length?'Total so far':'Total')+' for '+esc(ymLabel(ym))+'</td><td class="n">'+fmt(t.total)+'</td></tr></tbody></table>'+
     (isv(adj)&&+adj?'<p class="tag">The utilities adjustment of '+fmt(+adj)+' is not included.</p>':'')+'</div>';
 }
+const paybackDiff=d=>d==null?'–':Math.abs(d)<0.005?'<span class="pill st-Paid">Covered</span>':d<0?'<span class="pill st-Overdue">'+fmt(-d)+' short</span>':'<span class="pill st-Paid">'+fmt(d)+' over</span>';
+function paybackPanel(m,ym){
+  const p=payback(m,ym),amt=x=>x==null?'<span class="tag">not captured yet</span>':fmt(x);
+  return '<div class="panel" style="margin-top:18px"><h3>Prepaid electricity</h3><table style="margin-top:8px"><tbody><tr><td>Charged by the Body Corporate</td><td class="n">'+amt(p.charge)+'</td></tr><tr><td>Received from the prepaid company</td><td class="n">'+amt(p.got)+'</td></tr><tr class="tot"><td>Difference</td><td class="n">'+paybackDiff(p.diff)+'</td></tr></tbody></table>'+
+    (p.got==null?'<p class="tag">Enter the amount received under '+esc(m.groups.find(g=>g.kind==='income')?.label||'Rental income')+'.</p>':'')+'</div>';
+}
+function paybackYear(m,y,ms){
+  const rows=ms.map(ym=>[ym,payback(m,ym)]).filter(([,p])=>p.charge!=null||p.got!=null),full=rows.filter(([,p])=>p.diff!=null);
+  const sum=k=>r2(full.reduce((a,[,p])=>a+p[k],0)),amt=x=>x==null?'<span class="warn">missing</span>':fmt(x);
+  return '<section><div class="sh"><h3>Prepaid electricity, '+esc(y)+'</h3></div>'+(rows.length?'<div class="scroll"><table class="stack"><thead><tr><th>Month</th><th class="n">Charged by the Body Corporate</th><th class="n">Received from the prepaid company</th><th class="n">Difference</th></tr></thead><tbody>'+
+    rows.map(([ym,p])=>'<tr><td>'+esc(ymLabel(ym))+'</td><td class="n">'+amt(p.charge)+'</td><td class="n">'+amt(p.got)+'</td><td class="n">'+paybackDiff(p.diff)+'</td></tr>').join('')+
+    (full.length?'<tr class="tot"><td>Total'+(full.length<rows.length?' ('+full.length+' of '+rows.length+' months)':'')+'</td><td class="n">'+fmt(sum('charge'))+'</td><td class="n">'+fmt(sum('got'))+'</td><td class="n">'+paybackDiff(sum('diff'))+'</td></tr>':'')+'</tbody></table></div>'+(full.length<rows.length?'<p class="tag">The total only counts months where both amounts are captured.</p>':''):'<p class="muted">Nothing captured for '+esc(y)+' yet.</p>')+'</section>';
+}
 function tenantYear(m,y,ms){
   const cols=tenantLines(m),rows=ms.map(ym=>[ym,tenantInvoice(m,ym)]).filter(([,t])=>t.total!=null);
   const sum=f=>r2(rows.reduce((a,[,t])=>a+(f(t)||0),0));
@@ -498,6 +527,7 @@ function pgModMonth(mid){
   h+='</tbody></table></div><label style="margin-top:14px">Notes for '+esc(ymLabel(ym))+cellInput(mid,ym,'note',rec.note,'note','Note')+'</label><p class="tag">Lines marked as carried start at last month\'s amount, so change them if the bill differs. Press Enter to save and move to the next line. Use the adjustment lines for credits and once-off corrections. Every change is kept in the audit trail.</p></div><div class="side">';
   if(hasBC(m))h+=bcPanel(m,ym);
   if(isLet(m))h+=tenantPanel(m,ym);
+  if(PAYBACK[m.id])h+=paybackPanel(m,ym);
   h+='<div class="panel"'+(hasBC(m)||isLet(m)?' style="margin-top:18px"':'')+'><h3>Payments for '+esc(ymLabel(ym))+'</h3><table style="margin-top:8px"><tbody>'+feeds.filter(r=>regMonths(r,ym).includes(ym)).map(r=>{const o=resolve(r,ym);return '<tr><td>'+esc(r.name)+'<br>'+pill(o.st)+(o.source==='estimate'?' <span class="tag">estimate</span>':'')+(o.diff?' <span class="warn" title="Payable amount was entered by hand and differs from this module ('+esc(fmt(o.calc))+')">≠ module</span>':'')+'</td><td class="n"><button class="link" data-pay="'+esc(r.id)+'|'+ym+'">'+fmt(o.amount)+'</button></td></tr>'}).join('')+'</tbody></table></div></div></div>';
   return h;
 }
@@ -532,6 +562,7 @@ function pgModYear(mid){
   h+='<section class="grid2"><div class="panel"><h3>'+esc(y)+' summary</h3><table><tbody>'+m.groups.map(g=>{const t=ms.reduce((a,x)=>a+(gTotal(mid,x,g)||0),0);return '<tr><td>'+esc(g.label)+'</td><td class="n">'+fmt(t)+'</td></tr>'}).join('')+'<tr class="tot"><td>Total expenses</td><td class="n">'+fmt(grand.reduce((a,b)=>a+b,0))+'</td></tr><tr><td>Average per month with a bill</td><td class="n">'+fmt(grand.filter(Boolean).length?grand.reduce((a,b)=>a+b,0)/grand.filter(Boolean).length:0)+'</td></tr></tbody></table></div>'+
    '<div class="panel"><h3>Monthly total expenses</h3><div class="bars" style="height:180px">'+grand.map((t,i)=>'<div class="c"><div class="v">'+(t?fmtN(t/1000,1)+'k':'')+'</div><div class="stk" style="height:'+(t/Math.max(1,...grand)*100)+'%;background:var(--p-'+m.property+',#8a8f98)"></div><div class="m">'+MN[i]+'</div></div>').join('')+'</div></div></section>';
   if(isLet(m))h+=tenantYear(m,y,ms);
+  if(PAYBACK[m.id])h+=paybackYear(m,y,ms);
   return h;
 }
 
@@ -736,7 +767,7 @@ async function boot(){
   S={cfg:null,mod:{},obl:{},water:{list:[]},prepaid:{buys:[],bals:[]},flags:{list:[]},audit:{}};
   for(const r of data){const [col,id]=r.path.split('/');exists.add(r.path);const v=r.data;if(col==='cfg')S.cfg=v;else if(col==='mod')S.mod[id]=v;else if(col==='obl')S.obl[id]=v;else if(col==='water')S.water=v;else if(col==='prepaid')S.prepaid=v;else if(col==='flags')S.flags=v;else if(col==='audit')S.audit[id]=v}
   S.water.list=S.water.list||[];S.prepaid.buys=S.prepaid.buys||[];S.prepaid.bals=S.prepaid.bals||[];S.flags.list=S.flags.list||[];
-  ready=true;confirmed=true;if(S.cfg){generate();carryForward()}route();
+  ready=true;confirmed=true;if(S.cfg){generate();carryForward();addPaybackLines()}route();
 }
 document.addEventListener('change',async e=>{if(e.target.id!=='seedFile'||!e.target.files[0])return;let seed;try{seed=JSON.parse(await e.target.files[0].text())}catch(x){return toast('That file is not a Home accounts data file.')}
   if(!seed['cfg/main'])return toast('That file is not a Home accounts data file.');
