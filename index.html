@@ -104,6 +104,15 @@ tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
 .bars .v{font-size:11.5px;color:var(--mut);white-space:nowrap;margin-bottom:3px}
 .bars .m{font-size:12px;color:var(--mut);margin-top:4px}
 .bars .thr{position:absolute;left:-3px;right:-3px;border-top:2px dashed var(--red)}
+.uplot{display:flex;position:relative;height:190px;margin-top:30px;border-bottom:1px solid var(--line)}
+.uplot .c{flex:1;position:relative}
+.uplot .c:hover{background:var(--mist)}
+.uplot .b{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:min(24px,64%);border-radius:4px 4px 0 0}
+.uplot .v{position:absolute;left:50%;transform:translateX(-50%);z-index:2;margin-bottom:3px;padding:0 2px;border-radius:3px;background:var(--card);font-size:11.5px;line-height:1.3;color:var(--mut);white-space:nowrap}
+.uplot .avg{position:absolute;left:0;right:0;z-index:1;height:0;border-top:1.5px dashed var(--mut);pointer-events:none}
+.uaxis{display:flex}.uaxis span{flex:1;text-align:center;font-size:12px;color:var(--mut);margin-top:4px}.uaxis .on{color:var(--ink);font-weight:700}
+.avgkey{display:inline-block;width:20px;border-top:1.5px dashed var(--mut);margin-right:6px;vertical-align:4px}
+@media(max-width:600px){.uplot .v{font-size:9px;padding:0}}
 .hbar{display:grid;grid-template-columns:120px minmax(0,1fr) 110px;gap:10px;align-items:center;margin:8px 0;font-size:14.5px}
 .hbar .t{height:20px;border-radius:5px}
 .hbar .n{text-align:right;font-variant-numeric:tabular-nums}
@@ -570,6 +579,31 @@ function tenantYear(m,y,ms){
     rows.map(([ym,t])=>'<tr><td>'+esc(ymLabel(ym))+'</td>'+t.lines.map(l=>'<td class="n">'+(l.amount==null?'<span class="warn">missing</span>':fmt(l.amount))+'</td>').join('')+'<td class="n"><b>'+fmt(t.total)+'</b>'+(t.missing.length?' <span class="warn">so far</span>':'')+'</td></tr>').join('')+
     '<tr class="tot"><td>Year</td>'+cols.map((c,i)=>'<td class="n">'+fmt(sum(t=>t.lines[i].amount))+'</td>').join('')+'<td class="n">'+fmt(sum(t=>t.total))+'</td></tr></tbody></table></div><p class="tag">Uses the amounts captured above for each month. Utilities adjustments are not included.</p>':'<p class="muted">No rent or utilities captured for '+esc(y)+' yet.</p>')+'</section>';
 }
+/* ---------- monthly electricity and water against their average ---------- */
+const UTILITY_CHARTS=[['elec','Electricity'],['water','Water']];
+// The latest 12 months, or the 12 up to the month on screen when that is further back or ahead.
+function chartMonths(ym){const cur=curYM(),end=ym>cur||ym<=addM(cur,-12)?ym:cur;return [...Array(12)].map((_,i)=>addM(end,i-11))}
+function utilityChart(m,id,label,all,sel){
+  const val=ym=>{const v=mrec(m.id,ym)?.v?.[id];return isv(v)?+v:null};
+  const from=all.findIndex(ym=>val(ym)!=null);
+  if(from<0)return '<div class="panel"><h3>'+esc(label)+'</h3><p class="muted">Nothing captured in these months yet.</p></div>';
+  const ms=all.slice(from),got=ms.filter(ym=>val(ym)!=null);
+  // a month with no amount yet is left out of the average, not counted as zero
+  const avg=r2(got.reduce((a,ym)=>a+val(ym),0)/got.length),max=Math.max(1,...got.map(val)),pct=v=>Math.max(0,v/max*100);
+  const vs=v=>{const d=avg>0?Math.round((v-avg)/avg*100):0;return d?Math.abs(d)+'% '+(d>0?'above':'below')+' average':'in line with the average'};
+  const last=sel&&val(sel)!=null?sel:got[got.length-1];
+  return '<div class="panel"><h3>'+esc(label)+'</h3><p style="margin:8px 0 6px"><b>'+fmt(val(last))+'</b> in '+esc(ymLabel(last))+', '+vs(val(last))+'</p>'+
+    '<div class="keys"><span><i class="avgkey"></i>Average '+fmt(avg)+' a month, over '+got.length+' month'+(got.length>1?'s':'')+'</span></div>'+
+    '<div class="uplot" role="img" aria-label="'+esc(label+' per month. Average '+fmt(avg)+'. '+got.map(ym=>ymLabel(ym)+' '+fmt(val(ym))).join(', '))+'">'+
+    ms.map(ym=>{const v=val(ym);return '<div class="c" title="'+esc(ymLabel(ym)+': '+(v==null?'not captured yet':fmt(v)+', '+vs(v)))+'">'+(v==null?'<span class="v" style="bottom:0">–</span>':'<div class="b" style="height:'+pct(v)+'%;background:var(--p-'+m.property+',#8a8f98)"></div><span class="v" style="bottom:'+pct(v)+'%">'+fmtN(v,0)+'</span>')+'</div>'}).join('')+
+    '<div class="avg" style="bottom:'+pct(avg)+'%"></div></div><div class="uaxis" aria-hidden="true">'+ms.map(ym=>'<span'+(ym===sel?' class="on"':'')+'>'+MN[+ym.slice(5)-1]+'</span>').join('')+'</div></div>';
+}
+function utilityCharts(m,months,sel){
+  const charts=UTILITY_CHARTS.filter(([id])=>m.groups.some(g=>g.lines.some(l=>l.id===id)));if(!charts.length)return '';
+  const a=months[0],b=months[11],period=a.slice(0,4)===b.slice(0,4)&&a.endsWith('-01')?a.slice(0,4):ymLabel(a)+' to '+ymLabel(b);
+  return '<section><div class="sh"><h3>Electricity and water, '+esc(period)+'</h3></div><div class="grid2">'+charts.map(([id,l])=>utilityChart(m,id,l,months,sel)).join('')+'</div>'+
+    '<p class="tag">Rand amounts charged by the Body Corporate each month. Months with nothing captured are left out of the average, and utilities adjustments are not included.</p></section>';
+}
 function pgModMonth(mid){
   const m=modDef(mid);const ym=UI.mm?.[mid]||curYM(),pm=addM(ym,-1);const rec=mrec(mid,ym)||{},prv=mrec(mid,pm)||{};
   const feeds=C().register.filter(r=>r.src?.module===mid);const num=v=>isv(v)?fmtN(v):'';
@@ -592,6 +626,7 @@ function pgModMonth(mid){
   if(isLet(m))h+=tenantPanel(m,ym);
   if(PAYBACK[m.id])h+=paybackPanel(m,ym);
   h+='<div class="panel"'+(hasBC(m)||isLet(m)?' style="margin-top:18px"':'')+'><h3>Payments for '+esc(ymLabel(ym))+'</h3><table style="margin-top:8px"><tbody>'+feeds.filter(r=>regMonths(r,ym).includes(ym)).map(r=>{const o=resolve(r,ym);return '<tr><td>'+esc(r.name)+'<br>'+pill(o.st)+(o.source==='estimate'?' <span class="tag">estimate</span>':'')+(o.diff?' <span class="warn" title="Payable amount was entered by hand and differs from this module ('+esc(fmt(o.calc))+')">≠ module</span>':'')+'</td><td class="n"><button class="link" data-pay="'+esc(r.id)+'|'+ym+'">'+fmt(o.amount)+'</button></td></tr>'}).join('')+'</tbody></table></div></div></div>';
+  if(isLet(m))h+=utilityCharts(m,chartMonths(ym),ym);
   return h;
 }
 
@@ -624,7 +659,7 @@ function pgModYear(mid){
   // annual summary
   h+='<section class="grid2"><div class="panel"><h3>'+esc(y)+' summary</h3><table><tbody>'+m.groups.map(g=>{const t=ms.reduce((a,x)=>a+(gTotal(mid,x,g)||0),0);return '<tr><td>'+esc(g.label)+'</td><td class="n">'+fmt(t)+'</td></tr>'}).join('')+'<tr class="tot"><td>Total expenses</td><td class="n">'+fmt(grand.reduce((a,b)=>a+b,0))+'</td></tr><tr><td>Average per month with a bill</td><td class="n">'+fmt(grand.filter(Boolean).length?grand.reduce((a,b)=>a+b,0)/grand.filter(Boolean).length:0)+'</td></tr></tbody></table></div>'+
    '<div class="panel"><h3>Monthly total expenses</h3><div class="bars" style="height:180px">'+grand.map((t,i)=>'<div class="c"><div class="v">'+(t?fmtN(t/1000,1)+'k':'')+'</div><div class="stk" style="height:'+(t/Math.max(1,...grand)*100)+'%;background:var(--p-'+m.property+',#8a8f98)"></div><div class="m">'+MN[i]+'</div></div>').join('')+'</div></div></section>';
-  if(isLet(m))h+=tenantYear(m,y,ms);
+  if(isLet(m))h+=utilityCharts(m,ms)+tenantYear(m,y,ms);
   if(PAYBACK[m.id])h+=paybackYear(m,y,ms);
   return h;
 }
