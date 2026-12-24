@@ -276,10 +276,12 @@ function bcCheck(m,ym){
 }
 
 /* ---------- invoice to the tenant ---------- */
-// Rent plus the month's electricity, water and refuse. A property without one of these lines leaves it off the invoice.
-const TENANT_LINES=[['rent','Rent'],['elec','Electricity'],['water','Water'],['refuse','Refuse']];
+// Rent plus the month's electricity, water, refuse and exclusive use parking. A property without one of these lines leaves it off the invoice.
+const TENANT_LINES=[['rent','Rent'],['elec','Electricity'],['water','Water'],['refuse','Refuse'],['parking','Exclusive use parking']];
+// Lines the tenant pays directly, so they are never invoiced. The Bridles tenant buys prepaid electricity.
+const TENANT_PAYS={bridles:['elec']};
 const isLet=m=>m.groups.some(g=>g.kind==='income'&&g.lines.some(l=>l.id==='rent'));
-const tenantLines=m=>TENANT_LINES.filter(([id])=>m.groups.some(g=>g.lines.some(l=>l.id===id)));
+const tenantLines=m=>TENANT_LINES.filter(([id])=>!TENANT_PAYS[m.id]?.includes(id)&&m.groups.some(g=>g.lines.some(l=>l.id===id)));
 function tenantInvoice(m,ym){
   const v=mrec(m.id,ym)?.v||{};const lines=tenantLines(m).map(([id,label])=>({id,label,amount:isv(v[id])?+v[id]:null}));
   const missing=lines.filter(l=>l.amount==null);
