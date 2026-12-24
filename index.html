@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e6f1ea);--mut:light-dark(#5a6168,#97ab9f);--line:light-dark(#e2e6e4,#1c3127);--mist:light-dark(#eafaf2,#0c2118);--card:light-dark(#ffffff,#0a1a12);--sig:#00a862;--sigd:light-dark(#007a47,#3fd08e);--red:light-dark(#c62828,#ff7b72);--redbg:light-dark(#fdecea,#3a1513);--amb:light-dark(#9a5b00,#ffc25c);--ambbg:light-dark(#fff4de,#33260b);--okbg:light-dark(#e3f7ec,#0f2e1f);--p-soetdoring:#00a862;--p-carissa:#2f6fdb;--p-bridles:#e08a00;--p-general:#8a8f98}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e6f1ea);--mut:light-dark(#5a6168,#97ab9f);--line:light-dark(#e2e6e4,#1c3127);--mist:light-dark(#eafaf2,#0c2118);--card:light-dark(#ffffff,#0a1a12);--sig:#00a862;--sigd:light-dark(#007a47,#3fd08e);--red:light-dark(#c62828,#ff7b72);--redbg:light-dark(#fdecea,#3a1513);--amb:light-dark(#9a5b00,#ffc25c);--ambbg:light-dark(#fff4de,#33260b);--okbg:light-dark(#e3f7ec,#0f2e1f);--p-soetdoring:#00a862;--p-carissa:#2f6fdb;--p-bridles:#e08a00;--p-general:#8a8f98;--u-elec:#e08a00;--u-water:#2f6fdb}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -42,6 +42,8 @@ section{margin:26px 0}
 .sh h3{flex:1}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px}
 .panel{border:1px solid var(--line);border-radius:14px;padding:16px;background:var(--card)}
+.pays{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:14px}
+.pays .nm{font-weight:600}.pays .amt{font-family:"Space Grotesk";font-size:28px;font-weight:500;margin:4px 0 6px}.pays p{margin:6px 0 10px}
 .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-bottom:18px}
 label{font-size:13px;color:var(--mut);display:flex;flex-direction:column;gap:4px}
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:44px}
@@ -104,6 +106,15 @@ tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
 .bars .v{font-size:11.5px;color:var(--mut);white-space:nowrap;margin-bottom:3px}
 .bars .m{font-size:12px;color:var(--mut);margin-top:4px}
 .bars .thr{position:absolute;left:-3px;right:-3px;border-top:2px dashed var(--red)}
+.uplot{display:flex;position:relative;height:190px;margin-top:30px;border-bottom:1px solid var(--line)}
+.uplot .c{flex:1;position:relative}
+.uplot .c:hover{background:var(--mist)}
+.uplot .b{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:min(24px,64%);border-radius:4px 4px 0 0}
+.uplot .v{position:absolute;left:50%;transform:translateX(-50%);z-index:2;margin-bottom:3px;padding:0 2px;border-radius:3px;background:var(--card);font-size:11.5px;line-height:1.3;color:var(--mut);white-space:nowrap}
+.uplot .avg{position:absolute;left:0;right:0;z-index:1;height:0;border-top:1.5px dashed var(--mut);pointer-events:none}
+.uaxis{display:flex}.uaxis span{flex:1;text-align:center;font-size:12px;color:var(--mut);margin-top:4px}.uaxis .on{color:var(--ink);font-weight:700}
+.avgkey{display:inline-block;width:20px;border-top:1.5px dashed var(--mut);margin-right:6px;vertical-align:4px}
+@media(max-width:600px){.uplot .v{font-size:9px;padding:0}}
 .hbar{display:grid;grid-template-columns:120px minmax(0,1fr) 110px;gap:10px;align-items:center;margin:8px 0;font-size:14.5px}
 .hbar .t{height:20px;border-radius:5px}
 .hbar .n{text-align:right;font-variant-numeric:tabular-nums}
@@ -118,6 +129,9 @@ tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
 .dlg .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin:12px 0}
 .dlg .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30;font-size:14.5px;max-width:90vw}
+.newver{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 28px);padding:8px 8px 8px 18px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:500;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.newver button{flex:none}
+body:has(.newver) .toast{bottom:92px}body:has(.newver) main{padding-bottom:120px}
 .monthnav{display:flex;align-items:center;gap:8px}
 .monthnav b{font-family:"Space Grotesk";font-size:20px;font-weight:500;min-width:150px;text-align:center}
 .status-big{font-family:"Space Grotesk";font-size:clamp(26px,4vw,38px);line-height:1.1}
@@ -140,6 +154,8 @@ tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
 <script src="config.js"></script>
 <script>
 {
+// The code this tab is running, compared with the published page to notice a new version.
+const RUNNING=[document.currentScript.textContent,document.querySelector('style').textContent];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x+Number.EPSILON)*100)/100;
@@ -166,11 +182,13 @@ let sb=null,me=null,db=null,S={cfg:null,mod:{},obl:{},water:{list:[]},prepaid:{b
 const exists=new Set();let ready=false,confirmed=false;
 let UI={};try{UI=JSON.parse(localStorage.getItem('homeacc-ui')||'{}')}catch(e){}
 const saveUI=()=>{try{localStorage.setItem('homeacc-ui',JSON.stringify(UI))}catch(e){}};
-UI.mm={}; // always open a property page on the current month
-if(!UI.f)UI.f={year:curYM().slice(0,4),month:curYM().slice(5),prop:'',bank:'',cat:'',st:''};
+UI.mm={}; // always open a property page on the current month, except after a new version refresh
+try{UI.mm=JSON.parse(sessionStorage.getItem('homeacc-mm'))||{};sessionStorage.removeItem('homeacc-mm')}catch(e){}
+// The dashboard and bank pages open on the current month too, so a new month's payments show without changing a filter.
+UI.f={prop:'',bank:'',cat:'',st:'',...UI.f,year:curYM().slice(0,4),month:curYM().slice(5)};UI.bm={};
 
 /* ---------- storage ---------- */
-const q={};
+const q={},unsaved=new Set();
 function local(col,id){
   if(col==='cfg')return S.cfg||(S.cfg={});
   if(col==='mod')return S.mod[id]||(S.mod[id]={});
@@ -181,7 +199,7 @@ function local(col,id){
   if(col==='audit')return S.audit[id]||(S.audit[id]={list:[]});
 }
 function deepMerge(t,p){for(const k in p){const v=p[k];if(v&&typeof v==='object'&&!Array.isArray(v)){if(!t[k]||typeof t[k]!=='object')t[k]={};deepMerge(t[k],v)}else t[k]=v}return t}
-function enqueue(path,fn){q[path]=(q[path]||Promise.resolve()).then(fn).catch(e=>{console.error(e);toast('Could not save this change ('+(e&&e.code||'error')+'). Please try again.')});return q[path]}
+function enqueue(path,fn){q[path]=(q[path]||Promise.resolve()).then(fn).then(()=>{unsaved.delete(path)}).catch(e=>{unsaved.add(path);console.error(e);toast('Could not save this change ('+(e&&e.code||'error')+'). Please try again.')});return q[path]}
 async function sbSave(path){const [col,id]=path.split('/');const {error}=await sb.from('docs').upsert({owner:me.id,path,data:structuredClone(local(col,id)),updated_at:new Date().toISOString()},{onConflict:'owner,path'});if(error)throw {code:error.message}}
 function persist(path,patch){
   if(!sb||!me)return toast('Please sign in first.');
@@ -219,9 +237,9 @@ function resolve(reg,ym){
   const o=oblRec(reg.id,ym)||{};
   const calc=reg.src?groupsTotal(reg.src.module,ym,reg.src.groups):null;
   let est=null;
-  if(calc==null&&reg.estimate){for(let i=1;i<=12;i++){const p=addM(ym,-i);if(p<reg.start)break;const c=reg.src?groupsTotal(reg.src.module,p,reg.src.groups):null;const po=oblRec(reg.id,p);const v=po?.ov??c;if(v!=null){est=v;break}}}
+  if(calc==null&&reg.estimate){for(let i=1;i<=12;i++){const p=addM(ym,-i);if(p<reg.start)break;const c=reg.src?groupsTotal(reg.src.module,p,reg.src.groups):null;const po=oblRec(reg.id,p);const v=po?.ov??c??(reg.src?null:po?.paid);if(v!=null){est=v;break}}}
   let amount=null,source='none';
-  if(isv(o.ov)){amount=+o.ov;source='override'}else if(calc!=null){amount=calc;source='linked'}else if(est!=null){amount=est;source='estimate'}else if(isv(reg.amount)){amount=+reg.amount;source='default'}
+  if(isv(o.ov)){amount=+o.ov;source='override'}else if(calc!=null){amount=calc;source='linked'}else if(!reg.src&&isv(o.paid)){amount=+o.paid;source='override'}else if(est!=null){amount=est;source='estimate'}else if(isv(reg.amount)){amount=+reg.amount;source='default'}
   const paid=isv(o.paid)?+o.paid:null;const due=dueDate(reg,ym);
   const bal=r2((amount||0)-(paid||0));
   let st;const td=todayStr();
@@ -250,15 +268,24 @@ function generate(){
 
 /* ---------- carry fixed charges into a new month ---------- */
 // Levy lines (any property) and information-only refuse lines start each month at the previous month's amount.
-// Refuse inside a municipal bill is not carried: a part-filled bill would show as the full amount payable.
+// Rates on the rental properties are debit orders, so they start at the amount last paid.
+// Refuse and rates inside a municipal bill are not carried: a part-filled bill would show as the full amount payable.
 const CARRY_FROM='2026-12';
-const carryLines=m=>m.groups.filter(g=>g.id==='levy'||(g.id==='refuse'&&g.kind==='memo')).flatMap(g=>g.lines);
+const isDebitRates=(m,g)=>g.id==='rates'&&hasBC(m);
+const carryLines=m=>m.groups.filter(g=>g.id==='levy'||isDebitRates(m,g)||(g.id==='refuse'&&g.kind==='memo')).flatMap(g=>g.lines);
+function carryAmount(m,l,ym){
+  const rec=mrec(m.id,ym),v=rec?.v?.[l.id],g=m.groups.find(g=>g.lines.includes(l));
+  // the payment only stands for the line when nothing else is in the group's total
+  if(!isDebitRates(m,g)||g.lines.length>1||+(rec?.adj?.[g.id]||0))return v;
+  const reg=C().register.find(r=>r.src?.module===m.id&&r.src.groups.join()===g.id),o=reg&&resolve(reg,ym);
+  return o?.st==='Paid'?o.paid:v;
+}
 function carryForward(){
   if(!confirmed)return;const cur=curYM();
   for(const m of C().modules)for(let ym=CARRY_FROM;ym<=cur;ym=addM(ym,1)){
-    const have=mrec(m.id,ym)?.v||{},prev=mrec(m.id,addM(ym,-1))?.v||{};const v={},pre={};
+    const have=mrec(m.id,ym)?.v||{};const v={},pre={};
     // a key that exists but is empty was cleared by hand, so it stays empty
-    for(const l of carryLines(m))if(!(l.id in have)&&isv(prev[l.id])){v[l.id]=prev[l.id];pre[l.id]=true}
+    for(const l of carryLines(m)){const a=l.id in have?null:carryAmount(m,l,addM(ym,-1));if(isv(a)){v[l.id]=a;pre[l.id]=true}}
     if(!Object.keys(v).length)continue;
     persist('mod/'+m.id+'_'+ym.slice(0,4),{module:m.id,year:+ym.slice(0,4),m:{[ym.slice(5)]:{v,pre}}});
     audit(m.name,ymLabel(ym),'Carried forward',null,carryLines(m).filter(l=>l.id in v).map(l=>l.label+' '+fmtN(v[l.id])).join(', '),'Filled in from '+ymLabel(addM(ym,-1)));
@@ -272,6 +299,71 @@ function bcCheck(m,ym){
   const groups=m.groups.filter(g=>g.id==='levy'||g.id==='utility');
   const total=groupsTotal(m.id,ym,groups.map(g=>g.id));const i=mrec(m.id,ym)?.inv?.bc;const inv=isv(i)?+i:null;
   return {groups,total,inv,diff:inv==null?null:r2(inv-(total||0))};
+}
+
+/* ---------- one Body Corporate line per property on a bank register ---------- */
+// Levies and utilities stay separate register accounts, so history, categories and due days are kept.
+// The bank page shows them as one total and splits a payment back over the accounts.
+const isBCReg=r=>{const m=r.src&&modDef(r.src.module);return !!m&&hasBC(m)&&r.src.groups.every(g=>g==='levy'||g==='utility')};
+function bankRows(bid){
+  const rows=[];
+  for(const r of C().register.filter(r=>r.bank===bid)){
+    if(!isBCReg(r)){rows.push({reg:r,regs:[r]});continue}
+    const m=modDef(r.src.module),id='bc:'+bid+':'+m.id;let row=rows.find(x=>x.reg.id===id);
+    if(!row)rows.push(row={bc:true,reg:{id,bank:bid,name:bcName(m),payee:'Levies and utilities',property:r.property,src:{module:m.id}},regs:[]});
+    row.regs.push(r);
+  }
+  return rows;
+}
+const partLabel=o=>o.reg.src.groups.map(g=>modDef(o.reg.src.module).groups.find(x=>x.id===g)?.label||g).join(', ');
+function resolveRow(row,ym){
+  const parts=row.regs.filter(r=>regMonths(r,ym).includes(ym)).map(r=>resolve(r,ym));
+  if(!parts.length)return null;if(!row.bc)return parts[0];
+  const sum=k=>{const a=parts.filter(o=>o[k]!=null);return a.length?r2(a.reduce((t,o)=>t+o[k],0)):null};
+  const open=parts.filter(o=>o.st!=='Paid'),wait=parts.filter(o=>o.amount==null);
+  const st=['Overdue','Due','Outstanding'].find(x=>open.some(o=>o.st===x))||'Paid';
+  const calc=sum('calc'),diff=parts.some(o=>o.diff);
+  const src=wait.length===parts.length?'Awaiting bill':wait.length?'Not captured yet: '+wait.map(partLabel).join(', '):diff?'Differs from module ('+fmt(calc)+')':parts.some(o=>o.source==='estimate')?'Includes an estimate':parts.every(o=>o.source==='linked')?'From module':'Entered';
+  const pd=[...new Set(parts.map(o=>o.pd).filter(Boolean))].sort();
+  return {reg:row.reg,ym,parts,calc,amount:sum('amount'),paid:sum('paid'),bal:r2(sum('bal')),st,diff,src,warn:diff||!!wait.length,
+    due:(open.length?open:parts).map(o=>o.due).sort()[0],pd:pd[0]||null,pdText:pd.map(dShow).join(', '),imported:parts.some(o=>o.imported)};
+}
+// Spread a changed Body Corporate total over its accounts: [{o, paid}] for the accounts that change.
+function splitPaid(o,total){
+  const was=o.paid||0;let left=total;const to=o.parts.map(()=>null);
+  if(total>=was){left=r2(total-was);o.parts.forEach((x,i)=>{to[i]=x.paid})} // keep what is recorded and add the extra
+  o.parts.forEach((x,i)=>{const n=r2(Math.min(left,Math.max(0,(x.amount||0)-(to[i]||0))));if(n>0){to[i]=r2((to[i]||0)+n);left=r2(left-n)}});
+  if(left>0){let i=o.parts.findIndex(x=>x.amount==null);if(i<0)i=o.parts.length-1;to[i]=r2((to[i]||0)+left)}
+  return o.parts.map((x,i)=>({o:x,paid:to[i]})).filter(x=>(x.paid??null)!==(x.o.paid??null));
+}
+
+/* ---------- prepaid electricity paid back by the tenant's supplier ---------- */
+// The tenant buys prepaid from another company, which keeps its percentage and pays the rest to the owner at month end.
+// The payback is an income line, compared with the electricity the Body Corporate charges for the same month.
+const PAYBACK={bridles:{charge:'elec',line:'prepaid',label:'Prepaid electricity received'}};
+function addPaybackLines(){
+  if(!confirmed)return;let n=0;
+  for(const id in PAYBACK){const m=modDef(id),g=m?.groups.find(x=>x.kind==='income');const {line,label}=PAYBACK[id];
+    if(!g||g.lines.some(l=>l.id===line))continue;
+    g.lines.push({id:line,label});audit('Settings',m.name,'line added',null,g.label+': '+label);n++}
+  if(n)persistSet('cfg/main');
+}
+function payback(m,ym){
+  const p=PAYBACK[m.id],v=mrec(m.id,ym)?.v||{};const charge=isv(v[p.charge])?+v[p.charge]:null,got=isv(v[p.line])?+v[p.line]:null;
+  return {charge,got,diff:charge==null||got==null?null:r2(got-charge)};
+}
+
+/* ---------- invoice to the tenant ---------- */
+// Rent plus the month's electricity, water, refuse and exclusive use parking. A property without one of these lines leaves it off the invoice.
+const TENANT_LINES=[['rent','Rent'],['elec','Electricity'],['water','Water'],['refuse','Refuse'],['parking','Exclusive use parking']];
+// Lines the tenant pays directly, so they are never invoiced. The Bridles tenant buys prepaid electricity.
+const TENANT_PAYS={bridles:['elec']};
+const isLet=m=>m.groups.some(g=>g.kind==='income'&&g.lines.some(l=>l.id==='rent'));
+const tenantLines=m=>TENANT_LINES.filter(([id])=>!TENANT_PAYS[m.id]?.includes(id)&&m.groups.some(g=>g.lines.some(l=>l.id===id)));
+function tenantInvoice(m,ym){
+  const v=mrec(m.id,ym)?.v||{};const lines=tenantLines(m).map(([id,label])=>({id,label,amount:isv(v[id])?+v[id]:null}));
+  const missing=lines.filter(l=>l.amount==null);
+  return {lines,missing,total:missing.length===lines.length?null:r2(lines.reduce((a,l)=>a+(l.amount||0),0))};
 }
 
 /* ---------- UI plumbing ---------- */
@@ -326,11 +418,31 @@ function spend(f,ym){ // per property spend for a month incl prepaid
   const pp=C().prepaid;if((!f.bank)&&(!f.cat||f.cat==='Electricity')&&(!f.prop||f.prop===pp.property)){const x=prepaidByMonth()[ym];if(x)out[pp.property]=(out[pp.property]||0)+x.r}
   return out;
 }
+// Obligations with each Body Corporate as one item, unless a category is chosen: levies and utilities are separate categories.
+function dashObs(f,ignoreMonth){
+  const list=filtered(allObs(),{...f,st:''},ignoreMonth);if(f.cat)return list.filter(o=>!f.st||o.st===f.st);
+  const out=list.filter(o=>!isBCReg(o.reg));
+  for(const row of C().banks.flatMap(b=>bankRows(b.id)).filter(r=>r.bc))
+    for(const ym of new Set(list.filter(o=>row.regs.includes(o.reg)).map(o=>o.ym)))out.push(resolveRow(row,ym));
+  return out.filter(o=>!f.st||o.st===f.st);
+}
+function payables(f){
+  const cur=curYM(),ym=f.month?f.year+'-'+f.month:f.year===cur.slice(0,4)?cur:f.year+'-12';
+  const muni=o=>o.reg.src&&!o.parts&&o.reg.cat==='Municipal',order=C().modules.map(m=>m.id),rank=o=>(muni(o)?0:o.parts?1:o.reg.src?2:3)*100+(o.reg.src?order.indexOf(o.reg.src.module):0);
+  const list=dashObs({...f,year:ym.slice(0,4),month:ym.slice(5),cat:'',st:''}).sort((a,b)=>rank(a)-rank(b));
+  if(!list.length)return '';
+  return '<section><div class="sh"><h3>Amounts payable, '+esc(ymLabel(ym))+'</h3></div><div class="pays">'+list.map(o=>{
+    const mod=o.reg.src&&modDef(o.reg.src.module),wait=o.parts?o.parts.some(x=>x.amount==null):o.amount==null,est=o.source==='estimate';
+    const carried=o.source==='linked'&&o.reg.src.groups.join()==='rates'&&mrec(mod.id,ym)?.pre?.rates;
+    const info=o.st==='Paid'?'Paid '+fmt(o.paid)+(o.pd?' on '+(o.pdText||dShow(o.pd)):''):(o.src||(est?'Estimate, not captured yet':carried?'Carried from '+MFULL[+addM(ym,-1).slice(5)-1]:srcLabel[o.source]))+' · due '+dShow(o.due);
+    return '<div class="panel"><div class="nm">'+pdot(o.reg.property)+esc(muni(o)?propName(o.reg.property)+' municipality':o.reg.name)+'</div><div class="amt">'+fmt(o.amount)+'</div><div>'+pill(o.st)+(o.reg.method==='Debit order'?' <span class="tag">Debit order</span>':'')+'</div><p class="tag'+(wait||est?' warn':'')+'">'+esc(info)+'</p>'+
+      (wait&&mod?'<button class="sm" data-cap="'+esc(mod.id)+'|'+ym+'">Capture bill</button> ':'')+(wait&&mod&&o.amount==null?'':'<button class="sm" data-pay="'+esc(o.reg.id)+'|'+ym+'">'+(o.st==='Paid'?'Edit':!mod&&(wait||est)?'Capture bill':'Record payment')+'</button>')+'</div>'}).join('')+'</div></section>';
+}
 function pgDash(){
-  const f=UI.f;const obs=allObs();const sel=filtered(obs,f);
+  const f=UI.f;const sel=dashObs(f);
   const per=f.month?ymLabel(f.year+'-'+f.month):'all of '+f.year;
   const sum=(a,k)=>r2(a.reduce((s,o)=>s+(o[k]||0),0));
-  const tot=sum(sel,'amount'),paid=sum(sel.filter(o=>o.st==='Paid'),'amount'),out=sum(sel.filter(o=>o.st!=='Paid'),'bal');
+  const tot=sum(sel,'amount'),out=sum(sel,'bal'),paid=r2(tot-out);
   const od=sel.filter(o=>o.st==='Overdue');const due=sel.filter(o=>o.st==='Due');
   const byBank=C().banks.map(b=>[b,sum(sel.filter(o=>o.reg.bank===b.id),'amount')]);
   const props=[...C().properties.map(p=>p.id),'general'];
@@ -343,7 +455,8 @@ function pgDash(){
    '<label>Category<select data-f="cat">'+opt('','All categories',f.cat)+C().categories.map(c=>opt(c,c,f.cat)).join('')+'</select></label>'+
    '<label>Status<select data-f="st">'+opt('','Any status',f.st)+['Outstanding','Due','Overdue','Paid'].map(s=>opt(s,s,f.st)).join('')+'</select></label></div>';
   h+='<div class="hero"><div><div class="lbl">Total payable, '+esc(per)+'</div><div class="big">'+fmt(tot)+'</div><p>'+fmt(paid)+' paid · '+fmt(out)+' still to pay'+(od.length?' · <b style="color:var(--red)">'+od.length+' overdue</b>':'')+'</p></div><div>'+
-   attention(filtered(obs,{...f,month:'',st:''},true).filter(o=>o.st==='Overdue'||o.st==='Due').sort((a,b)=>(a.st==='Overdue'?0:1)-(b.st==='Overdue'?0:1)||a.due.localeCompare(b.due)).slice(0,6))+'</div></div>';
+   attention(dashObs({...f,month:'',st:''},true).filter(o=>o.st==='Overdue'||o.st==='Due').sort((a,b)=>(a.st==='Overdue'?0:1)-(b.st==='Overdue'?0:1)||a.due.localeCompare(b.due)).slice(0,6))+'</div></div>';
+  h+=payables(f);
   h+='<div class="kpis">'+byBank.map(([b,v])=>'<div><b>'+fmt(v)+'</b><span>'+esc(b.name)+'</span></div>').join('')+
    '<div class="ok"><b>'+sel.filter(o=>o.st==='Paid').length+'</b><span>Payments completed</span></div>'+
    '<div><b>'+sel.filter(o=>o.st!=='Paid').length+'</b><span>Payments outstanding</span></div>'+
@@ -360,7 +473,7 @@ function pgDash(){
   const pt={};for(const [ym,o] of data)if(!f.month||ym.slice(5)===f.month)for(const p in o)pt[p]=(pt[p]||0)+o[p];
   const pmax=Math.max(1,...Object.values(pt));
   h+='<div class="panel"><div class="sh"><h3>Property comparison, '+esc(per)+'</h3></div>'+shown.map(p=>'<div class="hbar"><span>'+esc(propName(p==='general'?'':p))+'</span><div class="t" style="width:'+((pt[p]||0)/pmax*100)+'%;background:var(--p-'+p+',#8a8f98)"></div><span class="n">'+fmt(pt[p]||0,0)+'</span></div>').join('')+
-   '<h3 style="margin-top:22px">By category</h3>'+catBars(f,sel)+'</div></section>';
+   '<h3 style="margin-top:22px">By category</h3>'+catBars(f,sel.flatMap(o=>o.parts||[o]))+'</div></section>';
   // prepaid + water
   const pb=prepaidByMonth();const pm=months.map(ym=>[ym,pb[ym]||{r:0,kwh:0}]);const pmx=Math.max(1,...pm.map(x=>x[1].r));
   const wb=waterBills(f.year);const wmx=Math.max(C().water.monthlyAlertKl,...wb.map(x=>x.kl||0),1);
@@ -372,22 +485,52 @@ function pgDash(){
 }
 function catBars(f,sel){const ct={};for(const o of sel)ct[o.reg.cat]=(ct[o.reg.cat]||0)+(o.amount||0);const pp=C().prepaid;if(!f.bank&&(!f.prop||f.prop===pp.property)&&(!f.cat||f.cat==='Electricity')){const pb=prepaidByMonth();for(const k in pb)if(k.startsWith(f.year)&&(!f.month||k.slice(5)===f.month))ct.Electricity=(ct.Electricity||0)+pb[k].r}
   const mx=Math.max(1,...Object.values(ct));return Object.entries(ct).sort((a,b)=>b[1]-a[1]).map(([c,v])=>'<div class="hbar"><span>'+esc(c)+'</span><div class="t" style="width:'+(v/mx*100)+'%;background:var(--ink);opacity:.75"></div><span class="n">'+fmt(v,0)+'</span></div>').join('')||'<p class="muted">Nothing in this selection.</p>'}
-function attention(list){if(!list.length)return '<p class="lbl">Nothing overdue or due in the next '+C().dueSoonDays+' days.</p>';return '<div class="lbl" style="margin-bottom:6px">Needs attention</div>'+list.map(o=>'<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>'+pill(o.st)+' '+esc(o.reg.name)+' <span class="tag">'+esc(ymShort(o.ym))+', due '+esc(dShow(o.due))+'</span></span><span style="white-space:nowrap">'+fmt(o.bal)+' <button class="sm" data-pay="'+esc(o.reg.id)+'|'+o.ym+'">Pay</button></span></div>').join('')}
+function attention(list){if(!list.length)return '<p class="lbl">Nothing overdue or due in the next '+C().dueSoonDays+' days.</p>';return '<div class="lbl" style="margin-bottom:6px">Needs attention</div>'+list.map(o=>'<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>'+pill(o.st)+' '+esc(o.reg.name)+' <span class="tag">'+esc(ymShort(o.ym))+', due '+esc(dShow(o.due))+'</span></span><span style="white-space:nowrap;flex:none">'+fmt(o.bal)+' <button class="sm" data-pay="'+esc(o.reg.id)+'|'+o.ym+'">Pay</button></span></div>').join('')}
 const srcLabel={override:'Entered',linked:'From module',estimate:'Estimate',default:'Default',none:'Awaiting bill'};
 function oblTable(list,showMonth){
   if(!list.length)return '<p class="muted">No obligations match.</p>';
   return '<div class="scroll"><table class="stack"><thead><tr>'+(showMonth?'<th>Month</th>':'')+'<th>Account</th><th>Bank</th><th>Property</th><th>Due</th><th class="n">Payable</th><th class="n">Paid</th><th>Paid on</th><th class="n">Balance</th><th>Status</th><th></th></tr></thead><tbody>'+
-  list.map(o=>'<tr>'+(showMonth?'<td>'+esc(ymShort(o.ym))+'</td>':'')+'<td><b>'+esc(o.reg.name)+'</b><br><span class="tag">'+esc(o.reg.payee||'')+(o.reg.method?' · '+esc(o.reg.method):'')+'</span></td><td>'+esc(bankName(o.reg.bank))+'</td><td>'+pdot(o.reg.property)+esc(propName(o.reg.property))+'</td><td>'+esc(dShow(o.due))+'</td><td class="n">'+fmt(o.amount)+'<br><span class="tag'+(o.diff?' warn':'')+'">'+(o.diff?'Differs from module ('+fmt(o.calc)+')':srcLabel[o.source])+'</span></td><td class="n">'+(o.paid!=null?fmt(o.paid):'')+'</td><td>'+(o.pd?esc(dShow(o.pd)):o.paid!=null&&o.imported?'<span class="tag">Imported, date not recorded</span>':'')+'</td><td class="n">'+(o.st==='Paid'?'':fmt(o.bal))+'</td><td>'+pill(o.st)+'</td><td><button class="sm" data-pay="'+esc(o.reg.id)+'|'+o.ym+'">'+(o.st==='Paid'?'Edit':'Record payment')+'</button></td></tr>').join('')+
+  list.map(o=>'<tr>'+(showMonth?'<td>'+esc(ymShort(o.ym))+'</td>':'')+'<td><b>'+esc(o.reg.name)+'</b><br><span class="tag">'+esc(o.reg.payee||'')+(o.reg.method?' · '+esc(o.reg.method):'')+'</span></td><td>'+esc(bankName(o.reg.bank))+'</td><td>'+pdot(o.reg.property)+esc(propName(o.reg.property))+'</td><td>'+esc(dShow(o.due))+'</td><td class="n">'+fmt(o.amount)+'<br><span class="tag'+(o.diff||o.warn?' warn':'')+'">'+esc(o.src||(o.diff?'Differs from module ('+fmt(o.calc)+')':srcLabel[o.source]))+'</span></td><td class="n">'+(o.paid!=null?fmt(o.paid):'')+'</td><td>'+(o.pd?esc(o.pdText||dShow(o.pd)):o.paid!=null&&o.imported?'<span class="tag">Imported, date not recorded</span>':'')+'</td><td class="n">'+(o.st==='Paid'?'':fmt(o.bal))+'</td><td>'+pill(o.st)+'</td><td><button class="sm" data-pay="'+esc(o.reg.id)+'|'+o.ym+'">'+(o.st==='Paid'?'Edit':'Record payment')+'</button></td></tr>').join('')+
   '</tbody></table></div>';
 }
 
 /* ---------- payment dialog ---------- */
+function recordPay(reg,ym,vals){
+  const before=oblRec(reg.id,ym)||{};const patch={};const item=reg.name+', '+ymLabel(ym);const lbl={ov:'Amount payable',paid:'Amount paid',pd:'Date paid',note:'Note'};
+  for(const k in vals){const v=vals[k]??null,b=isv(before[k])?before[k]:null;if(b!==v){patch[k]=v;audit(bankName(reg.bank),item,lbl[k],b,v)}}
+  if(!Object.keys(patch).length)return;
+  if(isv(before.imp)&&('paid' in patch||'pd' in patch))patch.imp=null;
+  persist('obl/'+reg.id+'_'+ym.slice(0,4),{reg:reg.id,year:+ym.slice(0,4),m:{[ym.slice(5)]:patch}});
+}
+function openPayBC(rid,ym){
+  const row=bankRows(rid.split(':')[1]).find(r=>r.reg.id===rid),o=resolveRow(row,ym);const m=modDef(row.reg.src.module);
+  const wait=o.parts.filter(x=>x.amount==null);const pd0=o.st==='Paid'&&o.parts.every(x=>x.pd===o.pd)?o.pd||'':'';
+  dialog('<h3>'+esc(row.reg.name)+', '+esc(ymLabel(ym))+'</h3><p class="muted" style="margin:0">'+esc(bankName(row.reg.bank))+' · total payable <b>'+fmt(o.amount)+'</b>'+(o.paid!=null&&o.st!=='Paid'?' · still to pay <b>'+fmt(o.bal)+'</b>':'')+'</p>'+
+   (wait.length?'<p class="note" style="margin:8px 0">Not captured yet: '+esc(wait.map(partLabel).join(', '))+'. Enter the bill on the <a href="#'+esc(m.id)+'" data-close>'+esc(m.name)+'</a> page to get the full total.</p>':'')+
+   '<div class="row"><label>Total paid<input id="pPaid" inputmode="decimal" value="'+(o.paid!=null?esc(o.paid):'')+'"></label><label>Date paid<input id="pDate" type="date" value="'+esc(pd0)+'"></label></div>'+
+   '<details style="margin-top:10px"><summary>What makes up this total</summary><table style="margin-top:8px"><tbody>'+o.parts.map(x=>'<tr><td>'+esc(partLabel(x))+'</td><td class="n">'+fmt(x.amount)+'</td><td>'+pill(x.st)+'</td><td><button class="sm" data-pay="'+esc(x.reg.id)+'|'+ym+'">Edit</button></td></tr>').join('')+'</tbody></table></details>'+
+   '<div class="acts">'+(o.paid!=null?'<button id="pClear">Clear payment</button>':'')+'<button data-close>Cancel</button>'+(o.st!=='Paid'&&o.amount!=null?'<button id="pFull">Paid in full today</button>':'')+'<button class="pri" id="pSave">Save</button></div>',d=>{
+    const done=()=>{close();render();toast('Saved')};
+    const clear=()=>{for(const x of o.parts)recordPay(x.reg,ym,{paid:null,pd:null});done()};
+    d.querySelector('#pSave').onclick=()=>{
+      const paid=parseNum(d.querySelector('#pPaid').value),pd=d.querySelector('#pDate').value||null;
+      if(paid===undefined||paid<0)return toast('Please enter the amount as a number, for example 1234.56');
+      if(paid==null)return o.paid!=null?clear():pd?toast('Please enter the amount paid.'):done();
+      if(paid!==o.paid)for(const x of splitPaid(o,paid))recordPay(x.o.reg,ym,{paid:x.paid,pd:x.paid==null?null:pd||todayStr()});
+      else if(pd&&pd!==pd0)for(const x of o.parts)if(x.paid!=null)recordPay(x.reg,ym,{pd});
+      done();
+    };
+    const f=d.querySelector('#pFull');if(f)f.onclick=()=>{for(const x of o.parts)if(x.st!=='Paid'&&x.amount!=null)recordPay(x.reg,ym,{paid:x.amount,pd:todayStr()});done()};
+    const cl=d.querySelector('#pClear');if(cl)cl.onclick=clear;
+  });
+}
 function openPay(rid,ym){
+  if(rid.startsWith('bc:'))return openPayBC(rid,ym);
   const reg=C().register.find(r=>r.id===rid);const o=resolve(reg,ym);
   const linkedTxt=o.calc!=null?'Linked amount from '+esc(modDef(reg.src.module).name)+': '+fmt(o.calc):o.est!=null?'Estimated from earlier months: '+fmt(o.est):reg.src?'No bill captured yet for this month in '+esc(modDef(reg.src.module).name)+'.':'This account has no linked module; enter the amount for the month.';
   dialog('<h3>'+esc(reg.name)+', '+esc(ymLabel(ym))+'</h3><p class="muted" style="margin:0">'+esc(bankName(reg.bank))+' · '+esc(reg.payee||'')+' · due '+esc(dShow(o.due))+'</p><p class="tag">'+linkedTxt+'</p>'+
    (o.paid!=null?'<p class="note" style="margin:8px 0">Already recorded as paid: '+fmt(o.paid)+(o.pd?' on '+esc(dShow(o.pd)):'')+'. Saving replaces that payment record, so the payment is not counted twice.</p>':'')+
-   '<div class="row"><label>Amount payable (leave blank to use the linked amount)<input id="pAmt" inputmode="decimal" value="'+(isv(o.o.ov)?esc(o.o.ov):'')+'" placeholder="'+esc(o.calc??o.est??reg.amount??'')+'"></label></div>'+
+   '<div class="row"><label>Amount payable ('+(reg.src?'leave blank to use the linked amount':'from this month\'s bill')+')<input id="pAmt" inputmode="decimal" value="'+(isv(o.o.ov)?esc(o.o.ov):'')+'" placeholder="'+esc(o.calc??o.est??reg.amount??'')+'"></label></div>'+
    '<div class="row"><label>Amount paid<input id="pPaid" inputmode="decimal" value="'+(o.paid!=null?esc(o.paid):'')+'"></label><label>Date paid<input id="pDate" type="date" value="'+esc(o.pd||'')+'"></label></div>'+
    '<label>Note<textarea id="pNote" rows="2">'+esc(o.o.note||'')+'</textarea></label>'+
    '<div class="acts">'+(o.paid!=null?'<button id="pClear">Clear payment</button>':'')+'<button data-close>Cancel</button><button id="pFull">Paid in full today</button><button class="pri" id="pSave">Save</button></div>',d=>{
@@ -397,10 +540,7 @@ function openPay(rid,ym){
       const amt=ov??o.calc??o.est??reg.amount??0;
       if(fullToday){paid=r2(amt);pd=todayStr()}
       if(paid!=null&&!pd)pd=todayStr();
-      const before=oblRec(rid,ym)||{};const patch={};const item=reg.name+', '+ymLabel(ym);
-      const ch=(k,v,lbl)=>{const b=isv(before[k])?before[k]:null;if((b??null)!==(v??null)){patch[k]=v??null;audit(bankName(reg.bank),item,lbl,b,v)}};
-      ch('ov',ov,'Amount payable');ch('paid',paid,'Amount paid');ch('pd',pd,'Date paid');ch('note',nt||null,'Note');
-      if(Object.keys(patch).length){if(isv(before.imp)&&('paid' in patch||'pd' in patch))patch.imp=null;persist('obl/'+rid+'_'+ym.slice(0,4),{reg:rid,year:+ym.slice(0,4),m:{[ym.slice(5)]:patch}})}
+      recordPay(reg,ym,{ov,paid,pd,note:nt||null});
       close();render();toast('Saved');
     };
     d.querySelector('#pSave').onclick=()=>save(false);d.querySelector('#pFull').onclick=()=>save(true);
@@ -411,11 +551,11 @@ function openPay(rid,ym){
 /* ---------- bank register page ---------- */
 function pgBank(bid){
   const b=C().banks.find(x=>x.id===bid);UI.bm=UI.bm||{};const ym=UI.bm[bid]||curYM();const view=UI.bv?.[bid]||'month';
-  const regs=C().register.filter(r=>r.bank===bid);
+  const rows=bankRows(bid);
   let h='<div class="sh"><h2 style="flex:1">'+esc(b.name)+' – accounts payable</h2><div class="monthnav"><button class="sm" data-bm="'+bid+'|-1" aria-label="Previous month">‹</button><b>'+esc(ymLabel(ym))+'</b><button class="sm" data-bm="'+bid+'|1" aria-label="Next month"'+(ym>=curYM()?' disabled':'')+'>›</button></div><button class="sm" data-bv="'+bid+'">'+(view==='month'?'Year view':'Month view')+'</button></div>';
   if(b.note)h+='<p class="muted">'+esc(b.note)+'</p>';
   if(view==='month'){
-    const list=regs.filter(r=>regMonths(r,ym).includes(ym)).map(r=>resolve(r,ym));
+    const list=rows.map(r=>resolveRow(r,ym)).filter(Boolean);
     const s=k=>r2(list.reduce((a,o)=>a+(o[k]||0),0));
     h+='<div class="kpis"><div><b>'+fmt(s('amount'))+'</b><span>Total payable</span></div><div class="ok"><b>'+fmt(r2(list.reduce((a,o)=>a+(o.paid||0),0)))+'</b><span>Paid</span></div><div><b>'+fmt(s('bal'))+'</b><span>Still to pay</span></div><div class="'+(list.some(o=>o.st==='Overdue')?'bad':'')+'"><b>'+list.filter(o=>o.st==='Overdue').length+'</b><span>Overdue</span></div></div>';
     h+=oblTable(list,false);
@@ -424,7 +564,7 @@ function pgBank(bid){
     const y=ym.slice(0,4);const ms=[...Array(12)].map((_,i)=>y+'-'+pad(i+1));
     h+='<div class="sheet scroll"><table><thead><tr><th>Account</th>'+ms.map(m=>'<th class="n">'+MN[+m.slice(5)-1]+'</th>').join('')+'<th class="n">Year</th></tr></thead><tbody>';
     const colT=ms.map(()=>0);
-    for(const r of regs){let rt=0;h+='<tr><td><b>'+esc(r.name)+'</b><br><span class="tag">'+pdot(r.property)+esc(propName(r.property))+'</span></td>'+ms.map((m,i)=>{if(!regMonths(r).includes(m))return '<td></td>';const o=resolve(r,m);rt+=o.amount||0;colT[i]+=o.amount||0;return '<td class="n"><button class="link" data-pay="'+esc(r.id)+'|'+m+'" title="'+esc(o.st)+'">'+fmtN(o.amount)+'</button><br><span class="pill st-'+o.st+'" style="font-size:11px">'+o.st+'</span></td>'}).join('')+'<td class="n"><b>'+fmtN(rt)+'</b></td></tr>'}
+    for(const row of rows){const r=row.reg;let rt=0;h+='<tr><td><b>'+esc(r.name)+'</b><br><span class="tag">'+pdot(r.property)+esc(propName(r.property))+'</span></td>'+ms.map((m,i)=>{const o=m<=curYM()?resolveRow(row,m):null;if(!o)return '<td></td>';rt+=o.amount||0;colT[i]+=o.amount||0;return '<td class="n"><button class="link" data-pay="'+esc(r.id)+'|'+m+'" title="'+esc(o.st)+'">'+fmtN(o.amount)+'</button><br><span class="pill st-'+o.st+'" style="font-size:11px">'+o.st+'</span></td>'}).join('')+'<td class="n"><b>'+fmtN(rt)+'</b></td></tr>'}
     h+='<tr class="grand"><td>Total</td>'+colT.map(t=>'<td class="n">'+(t?fmtN(t):'')+'</td>').join('')+'<td class="n">'+fmtN(colT.reduce((a,b)=>a+b,0))+'</td></tr></tbody></table></div>';
   }
   return h;
@@ -448,6 +588,58 @@ function bcPanel(m,ym){
     '<tr class="tot"><td>Total for '+esc(ymLabel(ym))+'</td><td class="n">'+fmt(c.total)+'</td></tr></tbody></table>'+
     '<label style="margin-top:10px">Total on the statement or invoice'+cellInput(m.id,ym,'bc',c.inv,'inv','Invoice total')+'</label><div aria-live="polite">'+res+'</div></div>';
 }
+function tenantPanel(m,ym){
+  const t=tenantInvoice(m,ym),adj=mrec(m.id,ym)?.adj?.utility;
+  return '<div class="panel" style="margin-top:18px"><h3>Invoice to tenant</h3><table style="margin-top:8px"><tbody>'+
+    t.lines.map(l=>'<tr><td>'+esc(l.label)+'</td><td class="n">'+(l.amount==null?'<span class="tag">not captured yet</span>':fmt(l.amount))+'</td></tr>').join('')+
+    '<tr class="tot"><td>'+(t.missing.length?'Total so far':'Total')+' for '+esc(ymLabel(ym))+'</td><td class="n">'+fmt(t.total)+'</td></tr></tbody></table>'+
+    (isv(adj)&&+adj?'<p class="tag">The utilities adjustment of '+fmt(+adj)+' is not included.</p>':'')+'</div>';
+}
+const paybackDiff=d=>d==null?'–':Math.abs(d)<0.005?'<span class="pill st-Paid">Covered</span>':d<0?'<span class="pill st-Overdue">'+fmt(-d)+' short</span>':'<span class="pill st-Paid">'+fmt(d)+' over</span>';
+function paybackPanel(m,ym){
+  const p=payback(m,ym),amt=x=>x==null?'<span class="tag">not captured yet</span>':fmt(x);
+  return '<div class="panel" style="margin-top:18px"><h3>Prepaid electricity</h3><table style="margin-top:8px"><tbody><tr><td>Charged by the Body Corporate</td><td class="n">'+amt(p.charge)+'</td></tr><tr><td>Received from the prepaid company</td><td class="n">'+amt(p.got)+'</td></tr><tr class="tot"><td>Difference</td><td class="n">'+paybackDiff(p.diff)+'</td></tr></tbody></table>'+
+    (p.got==null?'<p class="tag">Enter the amount received under '+esc(m.groups.find(g=>g.kind==='income')?.label||'Rental income')+'.</p>':'')+'</div>';
+}
+function paybackYear(m,y,ms){
+  const rows=ms.map(ym=>[ym,payback(m,ym)]).filter(([,p])=>p.charge!=null||p.got!=null),full=rows.filter(([,p])=>p.diff!=null);
+  const sum=k=>r2(full.reduce((a,[,p])=>a+p[k],0)),amt=x=>x==null?'<span class="warn">missing</span>':fmt(x);
+  return '<section><div class="sh"><h3>Prepaid electricity, '+esc(y)+'</h3></div>'+(rows.length?'<div class="scroll"><table class="stack"><thead><tr><th>Month</th><th class="n">Charged by the Body Corporate</th><th class="n">Received from the prepaid company</th><th class="n">Difference</th></tr></thead><tbody>'+
+    rows.map(([ym,p])=>'<tr><td>'+esc(ymLabel(ym))+'</td><td class="n">'+amt(p.charge)+'</td><td class="n">'+amt(p.got)+'</td><td class="n">'+paybackDiff(p.diff)+'</td></tr>').join('')+
+    (full.length?'<tr class="tot"><td>Total'+(full.length<rows.length?' ('+full.length+' of '+rows.length+' months)':'')+'</td><td class="n">'+fmt(sum('charge'))+'</td><td class="n">'+fmt(sum('got'))+'</td><td class="n">'+paybackDiff(sum('diff'))+'</td></tr>':'')+'</tbody></table></div>'+(full.length<rows.length?'<p class="tag">The total only counts months where both amounts are captured.</p>':''):'<p class="muted">Nothing captured for '+esc(y)+' yet.</p>')+'</section>';
+}
+function tenantYear(m,y,ms){
+  const cols=tenantLines(m),rows=ms.map(ym=>[ym,tenantInvoice(m,ym)]).filter(([,t])=>t.total!=null);
+  const sum=f=>r2(rows.reduce((a,[,t])=>a+(f(t)||0),0));
+  return '<section><div class="sh"><h3>Invoice to tenant, '+esc(y)+'</h3></div>'+(rows.length?'<div class="scroll"><table class="stack"><thead><tr><th>Month</th>'+cols.map(([,l])=>'<th class="n">'+esc(l)+'</th>').join('')+'<th class="n">Invoice total</th></tr></thead><tbody>'+
+    rows.map(([ym,t])=>'<tr><td>'+esc(ymLabel(ym))+'</td>'+t.lines.map(l=>'<td class="n">'+(l.amount==null?'<span class="warn">missing</span>':fmt(l.amount))+'</td>').join('')+'<td class="n"><b>'+fmt(t.total)+'</b>'+(t.missing.length?' <span class="warn">so far</span>':'')+'</td></tr>').join('')+
+    '<tr class="tot"><td>Year</td>'+cols.map((c,i)=>'<td class="n">'+fmt(sum(t=>t.lines[i].amount))+'</td>').join('')+'<td class="n">'+fmt(sum(t=>t.total))+'</td></tr></tbody></table></div><p class="tag">Uses the amounts captured above for each month. Utilities adjustments are not included.</p>':'<p class="muted">No rent or utilities captured for '+esc(y)+' yet.</p>')+'</section>';
+}
+/* ---------- monthly electricity and water against their average ---------- */
+const UTILITY_CHARTS=[['elec','Electricity'],['water','Water']];
+// The latest 12 months, or the 12 up to the month on screen when that is further back or ahead.
+function chartMonths(ym){const cur=curYM(),end=ym>cur||ym<=addM(cur,-12)?ym:cur;return [...Array(12)].map((_,i)=>addM(end,i-11))}
+function utilityChart(m,id,label,all,sel){
+  const val=ym=>{const v=mrec(m.id,ym)?.v?.[id];return isv(v)?+v:null};
+  const from=all.findIndex(ym=>val(ym)!=null);
+  if(from<0)return '<div class="panel"><h3>'+esc(label)+'</h3><p class="muted">Nothing captured in these months yet.</p></div>';
+  const ms=all.slice(from),got=ms.filter(ym=>val(ym)!=null);
+  // a month with no amount yet is left out of the average, not counted as zero
+  const avg=r2(got.reduce((a,ym)=>a+val(ym),0)/got.length),max=Math.max(1,...got.map(val)),pct=v=>Math.max(0,v/max*100);
+  const vs=v=>{const d=avg>0?Math.round((v-avg)/avg*100):0;return d?Math.abs(d)+'% '+(d>0?'above':'below')+' average':'in line with the average'};
+  const last=sel&&val(sel)!=null?sel:got[got.length-1];
+  return '<div class="panel"><h3>'+esc(label)+'</h3><p style="margin:8px 0 6px"><b>'+fmt(val(last))+'</b> in '+esc(ymLabel(last))+', '+vs(val(last))+'</p>'+
+    '<div class="keys"><span><i class="avgkey"></i>Average '+fmt(avg)+' a month, over '+got.length+' month'+(got.length>1?'s':'')+'</span></div>'+
+    '<div class="uplot" role="img" aria-label="'+esc(label+' per month. Average '+fmt(avg)+'. '+got.map(ym=>ymLabel(ym)+' '+fmt(val(ym))).join(', '))+'">'+
+    ms.map(ym=>{const v=val(ym);return '<div class="c" title="'+esc(ymLabel(ym)+': '+(v==null?'not captured yet':fmt(v)+', '+vs(v)))+'">'+(v==null?'<span class="v" style="bottom:0">–</span>':'<div class="b" style="height:'+pct(v)+'%;background:var(--u-'+id+')"></div><span class="v" style="bottom:'+pct(v)+'%">'+fmtN(v,0)+'</span>')+'</div>'}).join('')+
+    '<div class="avg" style="bottom:'+pct(avg)+'%"></div></div><div class="uaxis" aria-hidden="true">'+ms.map(ym=>'<span'+(ym===sel?' class="on"':'')+'>'+MN[+ym.slice(5)-1]+'</span>').join('')+'</div></div>';
+}
+function utilityCharts(m,months,sel){
+  const charts=UTILITY_CHARTS.filter(([id])=>m.groups.some(g=>g.lines.some(l=>l.id===id)));if(!charts.length)return '';
+  const a=months[0],b=months[11],period=a.slice(0,4)===b.slice(0,4)&&a.endsWith('-01')?a.slice(0,4):ymLabel(a)+' to '+ymLabel(b);
+  return '<section><div class="sh"><h3>Electricity and water, '+esc(period)+'</h3></div><div class="grid2">'+charts.map(([id,l])=>utilityChart(m,id,l,months,sel)).join('')+'</div>'+
+    '<p class="tag">Rand amounts charged by the Body Corporate each month. Months with nothing captured are left out of the average, and utilities adjustments are not included.</p></section>';
+}
 function pgModMonth(mid){
   const m=modDef(mid);const ym=UI.mm?.[mid]||curYM(),pm=addM(ym,-1);const rec=mrec(mid,ym)||{},prv=mrec(mid,pm)||{};
   const feeds=C().register.filter(r=>r.src?.module===mid);const num=v=>isv(v)?fmtN(v):'';
@@ -467,7 +659,10 @@ function pgModMonth(mid){
     if(m.info.some(l=>l.id==='wend')){const u=r=>isv(r.i?.wend)&&isv(r.i?.wstart)?fmtN(r.i.wend-r.i.wstart,0):'';h+='<tr class="sub"><td>Water used (kl)</td><td class="n muted">'+u(prv)+'</td><td class="n">'+u(rec)+'</td></tr>'}}
   h+='</tbody></table></div><label style="margin-top:14px">Notes for '+esc(ymLabel(ym))+cellInput(mid,ym,'note',rec.note,'note','Note')+'</label><p class="tag">Lines marked as carried start at last month\'s amount, so change them if the bill differs. Press Enter to save and move to the next line. Use the adjustment lines for credits and once-off corrections. Every change is kept in the audit trail.</p></div><div class="side">';
   if(hasBC(m))h+=bcPanel(m,ym);
-  h+='<div class="panel"'+(hasBC(m)?' style="margin-top:18px"':'')+'><h3>Payments for '+esc(ymLabel(ym))+'</h3><table style="margin-top:8px"><tbody>'+feeds.filter(r=>regMonths(r,ym).includes(ym)).map(r=>{const o=resolve(r,ym);return '<tr><td>'+esc(r.name)+'<br>'+pill(o.st)+(o.source==='estimate'?' <span class="tag">estimate</span>':'')+(o.diff?' <span class="warn" title="Payable amount was entered by hand and differs from this module ('+esc(fmt(o.calc))+')">≠ module</span>':'')+'</td><td class="n"><button class="link" data-pay="'+esc(r.id)+'|'+ym+'">'+fmt(o.amount)+'</button></td></tr>'}).join('')+'</tbody></table></div></div></div>';
+  if(isLet(m))h+=tenantPanel(m,ym);
+  if(PAYBACK[m.id])h+=paybackPanel(m,ym);
+  h+='<div class="panel"'+(hasBC(m)||isLet(m)?' style="margin-top:18px"':'')+'><h3>Payments for '+esc(ymLabel(ym))+'</h3><table style="margin-top:8px"><tbody>'+feeds.filter(r=>regMonths(r,ym).includes(ym)).map(r=>{const o=resolve(r,ym);return '<tr><td>'+esc(r.name)+'<br>'+pill(o.st)+(o.source==='estimate'?' <span class="tag">estimate</span>':'')+(o.diff?' <span class="warn" title="Payable amount was entered by hand and differs from this module ('+esc(fmt(o.calc))+')">≠ module</span>':'')+'</td><td class="n"><button class="link" data-pay="'+esc(r.id)+'|'+ym+'">'+fmt(o.amount)+'</button></td></tr>'}).join('')+'</tbody></table></div></div></div>';
+  if(isLet(m))h+=utilityCharts(m,chartMonths(ym),ym);
   return h;
 }
 
@@ -500,6 +695,8 @@ function pgModYear(mid){
   // annual summary
   h+='<section class="grid2"><div class="panel"><h3>'+esc(y)+' summary</h3><table><tbody>'+m.groups.map(g=>{const t=ms.reduce((a,x)=>a+(gTotal(mid,x,g)||0),0);return '<tr><td>'+esc(g.label)+'</td><td class="n">'+fmt(t)+'</td></tr>'}).join('')+'<tr class="tot"><td>Total expenses</td><td class="n">'+fmt(grand.reduce((a,b)=>a+b,0))+'</td></tr><tr><td>Average per month with a bill</td><td class="n">'+fmt(grand.filter(Boolean).length?grand.reduce((a,b)=>a+b,0)/grand.filter(Boolean).length:0)+'</td></tr></tbody></table></div>'+
    '<div class="panel"><h3>Monthly total expenses</h3><div class="bars" style="height:180px">'+grand.map((t,i)=>'<div class="c"><div class="v">'+(t?fmtN(t/1000,1)+'k':'')+'</div><div class="stk" style="height:'+(t/Math.max(1,...grand)*100)+'%;background:var(--p-'+m.property+',#8a8f98)"></div><div class="m">'+MN[i]+'</div></div>').join('')+'</div></div></section>';
+  if(isLet(m))h+=utilityCharts(m,ms)+tenantYear(m,y,ms);
+  if(PAYBACK[m.id])h+=paybackYear(m,y,ms);
   return h;
 }
 
@@ -633,6 +830,7 @@ V.addEventListener('input',e=>{const t=e.target;if(t.dataset.aq!=null){UI.aq=t.v
 V.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.cell){e.preventDefault();const all=[...V.querySelectorAll('input[data-cell]')];const i=all.indexOf(e.target);const n=modView(page)==='year'?all[i+12]||all[i+1]:all[i+1];if(n){n.focus();n.select()}else e.target.blur()}});
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!S.cfg)return;const d=t.dataset;
   if(d.pay){const [r,ym]=d.pay.split('|');openPay(r,ym)}
+  else if(d.cap){const [m,ym]=d.cap.split('|');UI.mm[m]=ym===curYM()?null:ym;UI.mv={...UI.mv,[m]:'month'};saveUI();location.hash=m}
   else if(d.bm){const [b,n]=d.bm.split('|');UI.bm[b]=addM(UI.bm[b]||curYM(),+n);if(UI.bm[b]>curYM())UI.bm[b]=curYM();saveUI();render()}
   else if(d.mm){const [m,n]=d.mm.split('|');UI.mm=UI.mm||{};const to=addM(UI.mm[m]||curYM(),+n);if(to<=addM(curYM(),1))UI.mm[m]=to===curYM()?null:to;saveUI();render()}
   else if(d.mv){UI.mv=UI.mv||{};UI.mv[d.mv]=modView(d.mv)==='month'?'year':'month';saveUI();render()}
@@ -662,7 +860,7 @@ function xlsx(y){const X=window.XLSX;const wb=X.utils.book_new();const ms=[...Ar
   add('Obligations',[['Month','Bank','Account','Pay to','Property','Category','Due date','Payable','Amount source','Linked amount','Paid','Date paid','Balance','Status','Note'],...obs.sort((a,b)=>a.ym.localeCompare(b.ym)).map(o=>[o.ym,bankName(o.reg.bank),o.reg.name,o.reg.payee||'',propName(o.reg.property),o.reg.cat,o.due,o.amount,srcLabel[o.source],o.calc,o.paid,o.pd||(o.imported&&o.paid!=null?'not recorded':''),o.st==='Paid'?0:o.bal,o.st,o.o.note||''])]);
   const props=[...C().properties.map(p=>p.id),'general'];
   add('Per property',[['Property',...MN,'Year'],...props.map(p=>{const v=ms.map(ym=>r2(spend({...UI.f,prop:'',bank:'',cat:''},ym)[p]||0));return [propName(p==='general'?'':p),...v,r2(v.reduce((a,b)=>a+b,0))]})]);
-  for(const b of C().banks){const regs=C().register.filter(r=>r.bank===b.id);const rows=[['Account',...MN,'Year']];const tot=ms.map(()=>0);for(const r of regs){const v=ms.map((m,i)=>{if(!regMonths(r).includes(m))return null;const a=resolve(r,m).amount;tot[i]+=a||0;return a});rows.push([r.name,...v,r2(v.reduce((a,b)=>a+(b||0),0))])}rows.push(['Total',...tot.map(r2),r2(tot.reduce((a,b)=>a+b,0))]);add(b.name,rows)}
+  for(const b of C().banks){const rows=[['Account',...MN,'Year']];const tot=ms.map(()=>0);for(const r of bankRows(b.id)){const v=ms.map((m,i)=>{const a=m<=curYM()?resolveRow(r,m)?.amount??null:null;tot[i]+=a||0;return a});rows.push([r.reg.name,...v,r2(v.reduce((a,b)=>a+(b||0),0))])}rows.push(['Total',...tot.map(r2),r2(tot.reduce((a,b)=>a+b,0))]);add(b.name,rows)}
   for(const m of C().modules){const rows=[[m.name,...MN,'Year']];for(const g of m.groups){rows.push([g.label+(g.vat?' (lines excl. VAT)':'')]);for(const l of g.lines){const v=ms.map(x=>{const a=mrec(m.id,x)?.v?.[l.id];return isv(a)?+a:null});rows.push(['  '+l.label,...v,r2(v.reduce((a,b)=>a+(b||0),0))])}const av=ms.map(x=>{const a=mrec(m.id,x)?.adj?.[g.id];return isv(a)?+a:null});if(av.some(x=>x!=null))rows.push(['  Adjustment',...av,r2(av.reduce((a,b)=>a+(b||0),0))]);const t=ms.map(x=>gTotal(m.id,x,g));rows.push([g.label+' total',...t,r2(t.reduce((a,b)=>a+(b||0),0))])}
     if(hasBC(m)){const cs=ms.map(x=>bcCheck(m,x));rows.push(['Body Corporate total',...cs.map(c=>c.total),r2(cs.reduce((a,c)=>a+(c.total||0),0))],['Total on invoice',...cs.map(c=>c.inv)],['Difference',...cs.map(c=>c.diff)])}
     if(m.info)for(const l of m.info)rows.push([l.label,...ms.map(x=>{const a=mrec(m.id,x)?.i?.[l.id];return isv(a)?+a:null})]);rows.push(['Notes',...ms.map(x=>mrec(m.id,x)?.note||'')]);add(m.short||m.name,rows)}
@@ -685,6 +883,46 @@ function pdf(y,m){const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'l
   if(wb.length)doc.autoTable({head:[['Municipal water (bill)','kl used','Tariff estimate','Water billed','Above alert']],body:wb.map(x=>[ymLabel(x.ym),String(x.kl),fmtN(x.cost),fmtN(x.billed),x.alert?'Yes':'No']),theme:'grid',headStyles:{fillColor:[11,11,16]},styles:{fontSize:8}});
   return doc.output('blob');}
 
+/* ---------- new version message ---------- */
+// GitHub Pages lets browsers keep a page for 10 minutes, so both the check and the refresh go around the saved copy.
+if(/^\?v=\d+$/.test(location.search))history.replaceState(null,'',location.pathname+location.hash);
+let checkedAt=0;
+async function checkVersion(){
+  if(document.hidden||$('.newver')||Date.now()-checkedAt<60e3)return;
+  checkedAt=Date.now();
+  try{
+    const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    const html=(await r.text()).replace(/\r\n/g,'\n');
+    if(!html.includes('<title>Home accounts</title>')||RUNNING.every(t=>html.includes(t))||$('.newver'))return;
+  }catch(e){return} // offline: try again at the next check
+  const el=document.createElement('div');el.className='newver';el.setAttribute('role','status');
+  el.innerHTML='<span>New version available</span><button class="pri">Refresh</button>';
+  const b=el.querySelector('button');
+  b.addEventListener('mousedown',e=>e.preventDefault()); // keep the cursor in the cell so refreshNow can save it
+  b.addEventListener('click',()=>refreshNow(b));
+  document.body.append(el);
+}
+async function refreshNow(b){
+  if($('#layer').innerHTML)return toast('Save or cancel the open form first, then refresh.');
+  // Leaving the cell saves what was typed in it.
+  const a=document.activeElement,bad=a&&/^(decimal|numeric)$/.test(a.inputMode)&&parseNum(a.value)===undefined;
+  if(a&&a!==b)a.blur();
+  if(bad)return;
+  const stop=t=>{b.disabled=false;b.textContent='Refresh';toast(t)};
+  b.disabled=true;b.textContent='Refreshing…';
+  await Promise.all(Object.values(q));
+  if(unsaved.size)await Promise.all([...unsaved].map(persistSet));
+  if(unsaved.size)return stop('Your last change is not saved yet, so the page was not refreshed. Check your internet connection and try again.');
+  try{await fetch(location.pathname,{cache:'reload'})} // replace the saved copy that bookmarks open
+  catch(e){return stop('Could not reach the site. Check your internet connection and try again.')}
+  try{sessionStorage.setItem('homeacc-mm',JSON.stringify(UI.mm||{}))}catch(e){}
+  location.replace(location.pathname+'?v='+Date.now()+location.hash);
+}
+checkVersion();
+setInterval(checkVersion,5*60e3);
+document.addEventListener('visibilitychange',checkVersion);
+for(const ev of ['focus','pageshow','online'])window.addEventListener(ev,checkVersion);
+
 /* ---------- start (Supabase) ---------- */
 $('#today').textContent='Today: '+dShow(todayStr());
 const SB_URL=(window.HOMEACC||{}).supabaseUrl,SB_KEY=(window.HOMEACC||{}).supabaseKey;
@@ -703,7 +941,7 @@ async function boot(){
   S={cfg:null,mod:{},obl:{},water:{list:[]},prepaid:{buys:[],bals:[]},flags:{list:[]},audit:{}};
   for(const r of data){const [col,id]=r.path.split('/');exists.add(r.path);const v=r.data;if(col==='cfg')S.cfg=v;else if(col==='mod')S.mod[id]=v;else if(col==='obl')S.obl[id]=v;else if(col==='water')S.water=v;else if(col==='prepaid')S.prepaid=v;else if(col==='flags')S.flags=v;else if(col==='audit')S.audit[id]=v}
   S.water.list=S.water.list||[];S.prepaid.buys=S.prepaid.buys||[];S.prepaid.bals=S.prepaid.bals||[];S.flags.list=S.flags.list||[];
-  ready=true;confirmed=true;if(S.cfg){generate();carryForward()}route();
+  ready=true;confirmed=true;if(S.cfg){generate();carryForward();addPaybackLines()}route();
 }
 document.addEventListener('change',async e=>{if(e.target.id!=='seedFile'||!e.target.files[0])return;let seed;try{seed=JSON.parse(await e.target.files[0].text())}catch(x){return toast('That file is not a Home accounts data file.')}
   if(!seed['cfg/main'])return toast('That file is not a Home accounts data file.');
