@@ -76,6 +76,28 @@ tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
 .sheet tr.grand td{font-weight:700;border-top:2px solid var(--ink);background:var(--mist)}
 .sheet tr.grand td:first-child{background:var(--mist)}
 .sheet tr.feed td{font-size:13px}
+.sheet.tall{max-height:calc(100vh - 90px);overflow:auto;scroll-padding:48px 20px 20px 250px}
+.sheet.tall thead th{position:sticky;top:0;background:var(--card);z-index:2;box-shadow:0 1px 0 var(--line)}
+.sheet.tall thead th:first-child{z-index:3}
+.sheet .gl{position:sticky;left:6px}.sheet td:has(input:not(.txt)){text-align:right}
+.sheet th.now{color:var(--sigd)}.sheet input.pre{font-style:italic;color:var(--mut)}
+/* one-month entry form */
+.entry{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:22px;align-items:start}
+.entry .side{position:sticky;top:14px}
+.mform{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mform td,.mform th{padding:5px 12px}
+.mform th.n:last-child,.mform td.v{width:190px}
+.mform td.v{text-align:right}
+.mform td.v input{width:100%;max-width:166px;text-align:right;min-height:40px;padding:6px 10px;font-variant-numeric:tabular-nums}
+.mform tr.g td{background:var(--mist);font-weight:600;padding-top:9px}
+.mform tr.sub td{font-weight:600}
+.mform tr.grand td{font-weight:700;border-top:2px solid var(--ink);background:var(--mist)}
+.bc td{padding:7px 0}
+.bc input:not([type=checkbox]){width:100%;text-align:right;font-variant-numeric:tabular-nums}
+.bc .res{padding:10px 14px;border-radius:10px;margin:12px 0 0;font-weight:600}
+.bc .res.ok{background:var(--okbg);color:var(--sigd)}.bc .res.bad{background:var(--redbg);color:var(--red)}.bc .res.wait{background:var(--mist);color:var(--mut);font-weight:400}
+@media(max-width:860px){.entry{grid-template-columns:1fr}.entry .side{position:static}}
+@media(max-width:600px){.mform td,.mform th{padding:5px 8px}.mform th.n:last-child,.mform td.v{width:124px}}
 .bars{display:flex;align-items:end;gap:6px;height:220px;padding-top:22px}
 .bars .c{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:end;position:relative}
 .bars .stk{width:100%;max-width:46px;display:flex;flex-direction:column-reverse;border-radius:5px 5px 0 0;overflow:hidden}
@@ -144,6 +166,7 @@ let sb=null,me=null,db=null,S={cfg:null,mod:{},obl:{},water:{list:[]},prepaid:{b
 const exists=new Set();let ready=false,confirmed=false;
 let UI={};try{UI=JSON.parse(localStorage.getItem('homeacc-ui')||'{}')}catch(e){}
 const saveUI=()=>{try{localStorage.setItem('homeacc-ui',JSON.stringify(UI))}catch(e){}};
+UI.mm={}; // always open a property page on the current month
 if(!UI.f)UI.f={year:curYM().slice(0,4),month:curYM().slice(5),prop:'',bank:'',cat:'',st:''};
 
 /* ---------- storage ---------- */
@@ -225,6 +248,33 @@ function generate(){
   if(n)audit('System','Payment registers','generated',null,n+' obligation'+(n>1?'s':''),'Monthly obligations created for '+ymLabel(cur));
 }
 
+/* ---------- carry fixed charges into a new month ---------- */
+// Levy lines (any property) and body corporate refuse lines start each month at the previous month's amount.
+// Refuse inside a municipal bill is not carried: a part-filled bill would show as the full amount payable.
+const CARRY_FROM='2026-12';
+const carryLines=m=>m.groups.filter(g=>g.id==='levy'||(g.id==='refuse'&&g.kind==='memo')).flatMap(g=>g.lines);
+function carryForward(){
+  if(!confirmed)return;const cur=curYM();
+  for(const m of C().modules)for(let ym=CARRY_FROM;ym<=cur;ym=addM(ym,1)){
+    const have=mrec(m.id,ym)?.v||{},prev=mrec(m.id,addM(ym,-1))?.v||{};const v={},pre={};
+    // a key that exists but is empty was cleared by hand, so it stays empty
+    for(const l of carryLines(m))if(!(l.id in have)&&isv(prev[l.id])){v[l.id]=prev[l.id];pre[l.id]=true}
+    if(!Object.keys(v).length)continue;
+    persist('mod/'+m.id+'_'+ym.slice(0,4),{module:m.id,year:+ym.slice(0,4),m:{[ym.slice(5)]:{v,pre}}});
+    audit(m.name,ymLabel(ym),'Carried forward',null,carryLines(m).filter(l=>l.id in v).map(l=>l.label+' '+fmtN(v[l.id])).join(', '),'Filled in from '+ymLabel(addM(ym,-1)));
+  }
+}
+
+/* ---------- body corporate total against the invoice ---------- */
+const hasBC=m=>['levy','utility'].every(id=>m.groups.some(g=>g.id===id));
+const bcRefuse=m=>m.groups.find(g=>g.id==='refuse'&&g.kind==='memo');
+const bcName=m=>propName(m.property)+' Body Corporate';
+function bcCheck(m,ym){
+  const rg=bcRefuse(m);const groups=m.groups.filter(g=>g.id==='levy'||g.id==='utility'||(g===rg&&m.bcRefuse));
+  const total=groupsTotal(m.id,ym,groups.map(g=>g.id));const i=mrec(m.id,ym)?.inv?.bc;const inv=isv(i)?+i:null;
+  return {groups,total,inv,diff:inv==null?null:r2(inv-(total||0)),refuse:rg?gTotal(m.id,ym,rg):null};
+}
+
 /* ---------- UI plumbing ---------- */
 function toast(t){const el=document.createElement('div');el.className='toast';el.textContent=t;document.body.append(el);setTimeout(()=>el.remove(),3800)}
 function note(t){$('#msg').innerHTML=t?'<p class="note">'+esc(t)+'</p>':''}
@@ -235,25 +285,37 @@ const pill=st=>'<span class="pill st-'+st+'">'+st+'</span>';
 const pdot=id=>'<span class="dot" style="background:var(--p-'+(id&&C().properties.some(p=>p.id===id)?id:'general')+',#8a8f98)"></span>';
 const opt=(v,l,sel)=>'<option value="'+esc(v)+'"'+(String(v)===String(sel)?' selected':'')+'>'+esc(l)+'</option>';
 
-let page='dashboard';
+let page='dashboard',shown='';
+// Update the page in place so scroll position, focus and the cell being clicked all survive a save.
+function morph(a,b){
+  if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName){a.replaceWith(b);return}
+  if(a.nodeType!==1){if(a.data!==b.data)a.data=b.data;return}
+  for(const x of [...a.attributes])if(!b.hasAttribute(x.name)&&x.name!=='data-l')a.removeAttribute(x.name);
+  for(const x of b.attributes)if(a.getAttribute(x.name)!==x.value)a.setAttribute(x.name,x.value);
+  morphKids(a,b);
+  if(a.nodeName==='INPUT'){if(a.type==='checkbox')a.checked=b.hasAttribute('checked');else if(a.type!=='file'&&a.value!==b.value)a.value=b.value}
+  else if((a.nodeName==='SELECT'||a.nodeName==='TEXTAREA')&&a.value!==b.value)a.value=b.value;
+}
+function morphKids(a,b){const x=[...a.childNodes],y=[...b.childNodes];y.forEach((n,i)=>x[i]?morph(x[i],n):a.append(n));x.slice(y.length).forEach(n=>n.remove())}
 function routes(){const r=[['dashboard','Dashboard']];for(const b of C().banks)r.push([b.id,b.name]);for(const m of C().modules)r.push([m.id,m.short||m.name]);r.push(['prepaid','Prepaid electricity'],['water','Municipal water'],['review','Review'],['audit','Audit trail'],['settings','Settings']);return r}
-function drawNav(){const open=S.flags.list.filter(f=>f.status!=='resolved').length;$('#nav').innerHTML=routes().map(([id,l])=>'<a href="#'+esc(id)+'"'+(id===page?' aria-current="page"':'')+'>'+esc(l)+(id==='review'&&open?'<span class="n">'+open+'</span>':'')+'</a>').join('')}
+function drawNav(){const open=S.flags.list.filter(f=>f.status!=='resolved').length;const t=document.createElement('nav');t.innerHTML=routes().map(([id,l])=>'<a href="#'+esc(id)+'"'+(id===page?' aria-current="page"':'')+'>'+esc(l)+(id==='review'&&open?'<span class="n">'+open+'</span>':'')+'</a>').join('');morphKids($('#nav'),t)}
 function route(){page=location.hash.slice(1)||'dashboard';render();window.scrollTo(0,0)}
 function render(){
-  if(!S.cfg){$('#view').innerHTML=ready?'<section><h2>No accounts set up yet</h2><p class="muted">Your Supabase database is empty. Load your 2026 history from the data file Claude gave you to start. The file stays on your device and goes only into your own database.</p><label>Choose your data file (home-accounts-data.json)<input type="file" id="seedFile" accept=".json,application/json"></label></section>':'<p class="muted">Loading your accounts…</p>';return}
+  if(!S.cfg){shown='';$('#view').innerHTML=ready?'<section><h2>No accounts set up yet</h2><p class="muted">Your Supabase database is empty. Load your 2026 history from the data file Claude gave you to start. The file stays on your device and goes only into your own database.</p><label>Choose your data file (home-accounts-data.json)<input type="file" id="seedFile" accept=".json,application/json"></label></section>':'<p class="muted">Loading your accounts…</p>';return}
   drawNav();
-  const act=document.activeElement?.id;
-  const v=$('#view');
+  const v=$('#view');let h='';
   if(!routes().some(r=>r[0]===page))page='dashboard';
-  if(page==='dashboard')v.innerHTML=pgDash();
-  else if(C().banks.some(b=>b.id===page))v.innerHTML=pgBank(page);
-  else if(modDef(page))v.innerHTML=pgMod(page);
-  else if(page==='prepaid')v.innerHTML=pgPrepaid();
-  else if(page==='water')v.innerHTML=pgWater();
-  else if(page==='review')v.innerHTML=pgReview();
-  else if(page==='audit')v.innerHTML=pgAudit();
-  else if(page==='settings')v.innerHTML=pgSettings();
-  if(act){const el=document.getElementById(act);if(el&&el.tagName==='INPUT'){el.focus();try{el.select()}catch(e){}}}
+  if(page==='dashboard')h=pgDash();
+  else if(C().banks.some(b=>b.id===page))h=pgBank(page);
+  else if(modDef(page))h=pgMod(page);
+  else if(page==='prepaid')h=pgPrepaid();
+  else if(page==='water')h=pgWater();
+  else if(page==='review')h=pgReview();
+  else if(page==='audit')h=pgAudit();
+  else if(page==='settings')h=pgSettings();
+  const key=page+'|'+(modDef(page)?modView(page):'');
+  if(key===shown&&v.childNodes.length){const t=document.createElement('div');t.innerHTML=h;morphKids(v,t)}
+  else{v.innerHTML=h;shown=key;const sh=v.querySelector('.sheet.tall'),th=sh?.querySelector('th.now');if(th)sh.scrollLeft=th.offsetLeft-sh.clientWidth+th.offsetWidth*2}
 }
 
 /* ---------- dashboard ---------- */
@@ -370,28 +432,72 @@ function pgBank(bid){
 }
 
 /* ---------- module (property / municipal) page ---------- */
-function pgMod(mid){
+const modView=mid=>UI.mv?.[mid]||'month';
+const viewBtn=mid=>'<button class="sm" data-mv="'+esc(mid)+'">'+(modView(mid)==='month'?'Year view':'Month view')+'</button>';
+function modHead(m,feeds){return '<div class="sh"><div style="flex:1 1 320px"><h2>'+esc(m.name)+'</h2><p class="muted" style="margin:6px 0 0">'+pdot(m.property)+esc(C().properties.find(p=>p.id===m.property)?.full||propName(m.property))+(m.account?' · Account '+esc(m.account):'')+' · Feeds '+feeds.map(r=>esc(bankName(r.bank))+': '+esc(r.name)).join(', ')+'</p></div>'}
+const cellInput=(mid,x,key,val,kind,label,cls)=>'<input id="c-'+mid+'-'+x+'-'+kind+'-'+key+'" data-cell="'+mid+'|'+x+'|'+kind+'|'+key+'" value="'+(isv(val)?esc(val):'')+'"'+(cls?' class="'+cls+'"':'')+(kind==='note'?'':' inputmode="decimal"')+' autocomplete="off" aria-label="'+esc(label+', '+ymLabel(x))+'">';
+function pgMod(mid){return modView(mid)==='year'?pgModYear(mid):pgModMonth(mid)}
+
+/* one month at a time: every line in a single column next to last month's figure */
+function bcPanel(m,ym){
+  const c=bcCheck(m,ym),rg=bcRefuse(m);let res;
+  if(c.inv==null)res='<p class="res wait">Enter the total from the invoice to check that it balances.</p>';
+  else if(Math.abs(c.diff)<0.005)res='<p class="res ok">✓ Balances to the invoice</p>';
+  else{res='<p class="res bad">Does not balance. The invoice is '+fmt(Math.abs(c.diff))+(c.diff>0?' more':' less')+' than the lines captured.</p>';
+    if(rg&&c.refuse&&Math.abs(c.diff-(m.bcRefuse?-c.refuse:c.refuse))<0.005)res+='<p class="tag">The difference is exactly the refuse amount. '+(m.bcRefuse?'Untick':'Tick')+' the refuse box if refuse is '+(m.bcRefuse?'not ':'')+'on this invoice.</p>'}
+  return '<div class="panel bc"><h3>'+esc(bcName(m))+' total</h3><table style="margin-top:8px"><tbody>'+
+    c.groups.map(g=>{const t=gTotal(m.id,ym,g);return '<tr><td>'+esc(g===rg?'Refuse':g.label)+'</td><td class="n">'+(t==null?'<span class="tag">not captured yet</span>':fmt(t))+'</td></tr>'}).join('')+
+    '<tr class="tot"><td>Total for '+esc(ymLabel(ym))+'</td><td class="n">'+fmt(c.total)+'</td></tr></tbody></table>'+
+    (rg?'<label class="chk" style="margin:10px 0"><input type="checkbox" data-bcref="'+esc(m.id)+'"'+(m.bcRefuse?' checked':'')+'>Refuse is on this invoice</label>':'')+
+    '<label style="margin-top:10px">Total on the statement or invoice'+cellInput(m.id,ym,'bc',c.inv,'inv','Invoice total')+'</label><div aria-live="polite">'+res+'</div></div>';
+}
+function pgModMonth(mid){
+  const m=modDef(mid);const ym=UI.mm?.[mid]||curYM(),pm=addM(ym,-1);const rec=mrec(mid,ym)||{},prv=mrec(mid,pm)||{};
+  const feeds=C().register.filter(r=>r.src?.module===mid);const num=v=>isv(v)?fmtN(v):'';
+  let h=modHead(m,feeds)+'<div class="monthnav"><button class="sm" data-mm="'+mid+'|-1" aria-label="Previous month">‹</button><b>'+esc(ymLabel(ym))+'</b><button class="sm" data-mm="'+mid+'|1" aria-label="Next month"'+(ym>curYM()?' disabled':'')+'>›</button></div>'+viewBtn(mid)+'</div>';
+  h+='<div class="entry"><div><div class="mform"><table><thead><tr><th>Line</th><th class="n">'+esc(ymShort(pm))+'</th><th class="n">'+esc(ymShort(ym))+'</th></tr></thead><tbody>';
+  const row=(lbl,pv,key,val,kind,cls,tag)=>'<tr><td>'+lbl+(tag?'<br><span class="tag">'+tag+'</span>':'')+'</td><td class="n muted">'+num(pv)+'</td><td class="v">'+cellInput(mid,ym,key,val,kind,lbl.replace(/<[^>]*>/g,''),cls)+'</td></tr>';
+  let ex=0,exP=0,inc=0,incP=0;
+  for(const g of m.groups){const kind=g.kind||'expense';const t=gTotal(mid,ym,g),tp=gTotal(mid,pm,g);
+    if(kind==='expense'){ex+=t||0;exP+=tp||0}if(kind==='income'){inc+=t||0;incP+=tp||0}
+    h+='<tr class="g"><td colspan="3">'+esc(g.label)+(g.vat?' <span class="tag">(lines excl. VAT)</span>':'')+(kind==='income'?' <span class="tag">(income, not a payment)</span>':'')+(kind==='memo'?' <span class="tag">(for information, not in total expenses)</span>':'')+' <button class="link" data-addline="'+mid+'|'+g.id+'">+ line</button></td></tr>';
+    for(const l of g.lines)h+=row(esc(l.label),prv.v?.[l.id],l.id,rec.v?.[l.id],'v','',rec.pre?.[l.id]?'Carried from '+esc(MFULL[+pm.slice(5)-1]):'');
+    h+=row('<i>Adjustment</i>',prv.adj?.[g.id],g.id,rec.adj?.[g.id],'adj');
+    h+='<tr class="sub"><td>'+esc(g.label)+' total'+(g.vat?' incl. VAT':'')+'</td><td class="n muted">'+num(tp)+'</td><td class="n">'+num(t)+'</td></tr>'}
+  h+='<tr class="grand"><td>Total expenses</td><td class="n">'+fmtN(exP)+'</td><td class="n">'+fmtN(ex)+'</td></tr>';
+  if(m.groups.some(g=>g.kind==='income'))h+='<tr class="sub"><td>Income less expenses</td><td class="n muted">'+fmtN(incP-exP)+'</td><td class="n">'+fmtN(inc-ex)+'</td></tr>';
+  if(m.info?.length){h+='<tr class="g"><td colspan="3">Meter readings and billing details</td></tr>';for(const l of m.info)h+=row(esc(l.label),prv.i?.[l.id],l.id,rec.i?.[l.id],'i');
+    if(m.info.some(l=>l.id==='wend')){const u=r=>isv(r.i?.wend)&&isv(r.i?.wstart)?fmtN(r.i.wend-r.i.wstart,0):'';h+='<tr class="sub"><td>Water used (kl)</td><td class="n muted">'+u(prv)+'</td><td class="n">'+u(rec)+'</td></tr>'}}
+  h+='</tbody></table></div><label style="margin-top:14px">Notes for '+esc(ymLabel(ym))+cellInput(mid,ym,'note',rec.note,'note','Note')+'</label><p class="tag">Lines marked as carried start at last month\'s amount, so change them if the bill differs. Press Enter to save and move to the next line. Use the adjustment lines for credits and once-off corrections. Every change is kept in the audit trail.</p></div><div class="side">';
+  if(hasBC(m))h+=bcPanel(m,ym);
+  h+='<div class="panel"'+(hasBC(m)?' style="margin-top:18px"':'')+'><h3>Payments for '+esc(ymLabel(ym))+'</h3><table style="margin-top:8px"><tbody>'+feeds.filter(r=>regMonths(r,ym).includes(ym)).map(r=>{const o=resolve(r,ym);return '<tr><td>'+esc(r.name)+'<br>'+pill(o.st)+(o.source==='estimate'?' <span class="tag">estimate</span>':'')+(o.diff?' <span class="warn" title="Payable amount was entered by hand and differs from this module ('+esc(fmt(o.calc))+')">≠ module</span>':'')+'</td><td class="n"><button class="link" data-pay="'+esc(r.id)+'|'+ym+'">'+fmt(o.amount)+'</button></td></tr>'}).join('')+'</tbody></table></div></div></div>';
+  return h;
+}
+
+/* the whole year as a grid */
+function pgModYear(mid){
   const m=modDef(mid);UI.my=UI.my||{};const y=UI.my[mid]||curYM().slice(0,4);
   const ms=[...Array(12)].map((_,i)=>y+'-'+pad(i+1));
   const feeds=C().register.filter(r=>r.src?.module===mid);
-  let h='<div class="sh"><div style="flex:1"><h2>'+esc(m.name)+'</h2><p class="muted" style="margin:6px 0 0">'+pdot(m.property)+esc(C().properties.find(p=>p.id===m.property)?.full||propName(m.property))+(m.account?' · Account '+esc(m.account):'')+' · Feeds '+feeds.map(r=>esc(bankName(r.bank))+': '+esc(r.name)).join(', ')+'</p></div><label>Year<select data-my="'+mid+'">'+years().map(x=>opt(x,x,y)).join('')+'</select></label></div>';
+  let h=modHead(m,feeds)+'<label>Year<select data-my="'+mid+'">'+years().map(x=>opt(x,x,y)).join('')+'</select></label>'+viewBtn(mid)+'</div>';
   h+='<p class="tag">Type amounts straight into the grid as they appear on the bill. Lines marked “excl. VAT” have 15% VAT added in the subtotal. Use the adjustment rows for credits, rounding and once-off corrections, and say why in the notes row. Every change is kept in the audit trail.</p>';
-  h+='<div class="sheet scroll"><table><thead><tr><th>'+esc(y)+'</th>'+ms.map(x=>'<th class="n">'+MN[+x.slice(5)-1]+'</th>').join('')+'<th class="n">Year</th></tr></thead><tbody>';
-  const cell=(x,key,val,kind)=>'<td><input id="c-'+mid+'-'+x+'-'+key+'" data-cell="'+mid+'|'+x+'|'+kind+'|'+key+'" value="'+(isv(val)?esc(val):'')+'" inputmode="decimal" aria-label="'+esc(key+' '+x)+'"></td>';
+  h+='<div class="sheet scroll tall"><table><thead><tr><th>'+esc(y)+'</th>'+ms.map(x=>'<th class="n'+(x===curYM()?' now':'')+'">'+MN[+x.slice(5)-1]+'</th>').join('')+'<th class="n">Year</th></tr></thead><tbody>';
+  const cell=(x,key,val,kind,label)=>'<td>'+cellInput(mid,x,key,val,kind,label||key,kind==='v'&&mrec(mid,x)?.pre?.[key]?'pre':'')+'</td>';
   const grand=ms.map(()=>0),inc=ms.map(()=>0);
   for(const g of m.groups){
     const kind=g.kind||'expense';
-    h+='<tr class="g"><td colspan="14">'+esc(g.label)+(g.vat?' <span class="tag">(lines excl. VAT)</span>':'')+(kind==='income'?' <span class="tag">(income, not a payment)</span>':'')+(kind==='memo'?' <span class="tag">(for information, not in totals)</span>':'')+' <button class="link" data-addline="'+mid+'|'+g.id+'">+ line</button></td></tr>';
-    for(const l of g.lines){let yt=0;h+='<tr><td>'+esc(l.label)+'</td>'+ms.map(x=>{const v=mrec(mid,x)?.v?.[l.id];if(isv(v))yt+=+v;return cell(x,l.id,v,'v')}).join('')+'<td class="n">'+(yt?fmtN(yt):'')+'</td></tr>'}
-    h+='<tr><td><i>Adjustment</i></td>'+ms.map(x=>cell(x,g.id,mrec(mid,x)?.adj?.[g.id],'adj')).join('')+'<td></td></tr>';
+    h+='<tr class="g"><td colspan="14"><span class="gl">'+esc(g.label)+(g.vat?' <span class="tag">(lines excl. VAT)</span>':'')+(kind==='income'?' <span class="tag">(income, not a payment)</span>':'')+(kind==='memo'?' <span class="tag">(for information, not in totals)</span>':'')+' <button class="link" data-addline="'+mid+'|'+g.id+'">+ line</button></span></td></tr>';
+    for(const l of g.lines){let yt=0;h+='<tr><td>'+esc(l.label)+'</td>'+ms.map(x=>{const v=mrec(mid,x)?.v?.[l.id];if(isv(v))yt+=+v;return cell(x,l.id,v,'v',l.label)}).join('')+'<td class="n">'+(yt?fmtN(yt):'')+'</td></tr>'}
+    h+='<tr><td><i>Adjustment</i></td>'+ms.map(x=>cell(x,g.id,mrec(mid,x)?.adj?.[g.id],'adj',g.label+' adjustment')).join('')+'<td></td></tr>';
     let yt=0;h+='<tr class="sub"><td>'+esc(g.label)+' total'+(g.vat?' incl. VAT':'')+'</td>'+ms.map((x,i)=>{const t=gTotal(mid,x,g);if(t!=null){yt+=t;if(kind==='expense')grand[i]+=t;if(kind==='income')inc[i]+=t}return '<td class="n">'+(t!=null?fmtN(t):'')+'</td>'}).join('')+'<td class="n">'+fmtN(yt)+'</td></tr>';
   }
   h+='<tr class="grand"><td>Total expenses</td>'+grand.map(t=>'<td class="n">'+(t?fmtN(t):'')+'</td>').join('')+'<td class="n">'+fmtN(grand.reduce((a,b)=>a+b,0))+'</td></tr>';
   if(m.groups.some(g=>g.kind==='income'))h+='<tr class="sub"><td>Income less expenses</td>'+ms.map((x,i)=>'<td class="n">'+(inc[i]||grand[i]?fmtN(inc[i]-grand[i]):'')+'</td>').join('')+'<td class="n">'+fmtN(inc.reduce((a,b)=>a+b,0)-grand.reduce((a,b)=>a+b,0))+'</td></tr>';
-  if(m.info?.length){h+='<tr class="g"><td colspan="14">Meter readings and billing details</td></tr>';for(const l of m.info)h+='<tr><td>'+esc(l.label)+'</td>'+ms.map(x=>cell(x,l.id,mrec(mid,x)?.i?.[l.id],'i')).join('')+'<td></td></tr>';
+  if(hasBC(m)){const cs=ms.map(x=>bcCheck(m,x));h+='<tr class="g"><td colspan="14"><span class="gl">'+esc(bcName(m))+' check</span></td></tr><tr class="sub"><td>Body Corporate total'+(m.bcRefuse?' incl. refuse':'')+'</td>'+cs.map(c=>'<td class="n">'+(c.total!=null?fmtN(c.total):'')+'</td>').join('')+'<td class="n">'+fmtN(cs.reduce((a,c)=>a+(c.total||0),0))+'</td></tr><tr><td>Total on invoice</td>'+ms.map((x,i)=>cell(x,'bc',cs[i].inv,'inv','Invoice total')).join('')+'<td></td></tr><tr><td>Difference</td>'+cs.map(c=>'<td class="n">'+(c.diff==null?'':Math.abs(c.diff)<0.005?'<span class="pill st-Paid">Balances</span>':'<span class="pill st-Overdue">'+fmtN(c.diff)+'</span>')+'</td>').join('')+'<td></td></tr>'}
+  if(m.info?.length){h+='<tr class="g"><td colspan="14"><span class="gl">Meter readings and billing details</span></td></tr>';for(const l of m.info)h+='<tr><td>'+esc(l.label)+'</td>'+ms.map(x=>cell(x,l.id,mrec(mid,x)?.i?.[l.id],'i',l.label)).join('')+'<td></td></tr>';
     if(m.info.some(l=>l.id==='wend'))h+='<tr><td><i>Water used (kl)</i></td>'+ms.map(x=>{const r=mrec(mid,x)?.i;const k=r&&isv(r.wend)&&isv(r.wstart)?r2(r.wend-r.wstart):null;return '<td class="n">'+(k!=null?k:'')+'</td>'}).join('')+'<td></td></tr>'}
   h+='<tr><td>Notes</td>'+ms.map(x=>'<td><input class="txt" id="c-'+mid+'-'+x+'-note" data-cell="'+mid+'|'+x+'|note|note" value="'+esc(mrec(mid,x)?.note||'')+'" title="'+esc(mrec(mid,x)?.note||'')+'" aria-label="Note '+x+'"></td>').join('')+'<td></td></tr>';
-  h+='<tr class="g"><td colspan="14">Payment register status</td></tr>';
+  h+='<tr class="g"><td colspan="14"><span class="gl">Payment register status</span></td></tr>';
   for(const r of feeds){h+='<tr class="feed"><td>'+esc(bankName(r.bank))+': '+esc(r.name)+'</td>'+ms.map(x=>{if(!regMonths(r).includes(x))return '<td></td>';const o=resolve(r,x);return '<td class="n"><button class="link" data-pay="'+esc(r.id)+'|'+x+'">'+fmtN(o.amount)+'</button><br><span class="pill st-'+o.st+'" style="font-size:11px">'+o.st+'</span>'+(o.diff?'<br><span class="warn" title="Payable amount was entered by hand and differs from this module ('+esc(fmt(o.calc))+')">≠ module</span>':'')+'</td>'}).join('')+'<td></td></tr>'}
   h+='</tbody></table></div>';
   // annual summary
@@ -506,26 +612,34 @@ function addSimple(kind){dialog('<h3>Add '+(kind==='bank'?'bank account':'catego
 function addLine(mid,gid){dialog('<h3>Add a line</h3><label>Line name<input id="lnN"></label><div class="acts"><button data-close>Cancel</button><button class="pri" id="lnS">Add</button></div>',d=>{d.querySelector('#lnS').onclick=()=>{const n=d.querySelector('#lnN').value.trim();if(!n)return;const g=modDef(mid).groups.find(x=>x.id===gid);let id=slug(n);while(g.lines.some(l=>l.id===id)||modDef(mid).groups.some(gg=>gg.id===id))id+='-x';g.lines.push({id,label:n});audit('Settings',modDef(mid).name,'line added',null,g.label+': '+n);persistSet('cfg/main');close();render()}})}
 
 /* ---------- events ---------- */
+// Leaving a cell by clicking a button saves the cell between mouse down and mouse up. Redraw after the click so the button does not move away.
+let pressed=false;
+document.addEventListener('pointerdown',()=>{pressed=true},true);
+for(const ev of ['pointerup','pointercancel'])document.addEventListener(ev,()=>{pressed=false},true);
+function settle(){if(!pressed)return render();const go=()=>{document.removeEventListener('pointerup',go,true);document.removeEventListener('pointercancel',go,true);setTimeout(render,0)};document.addEventListener('pointerup',go,true);document.addEventListener('pointercancel',go,true)}
 const V=$('#view');
 V.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.f!=null){UI.f[t.dataset.f]=t.value;saveUI();render();return}
   if(t.dataset.my){UI.my[t.dataset.my]=t.value;saveUI();render();return}
+  if(t.dataset.bcref){const m=modDef(t.dataset.bcref);m.bcRefuse=t.checked;audit(m.name,'Body Corporate total','Refuse on invoice',t.checked?'No':'Yes',t.checked?'Yes':'No');persistSet('cfg/main');render();return}
   if(t.dataset.cell){const [mid,ym,kind,key]=t.dataset.cell.split('|');const y=ym.slice(0,4),mm=ym.slice(5);const rec=mrec(mid,ym)||{};
     let val;if(kind==='note')val=t.value.trim()||null;else{val=parseNum(t.value);if(val===undefined){toast('Please enter a number, for example 1234.56');t.value=isv(rec[kind]?.[key])?rec[kind][key]:'';return}}
     const old=kind==='note'?rec.note??null:rec[kind]?.[key]??null;if(old===val)return;
-    const patch=kind==='note'?{note:val}:{[kind]:{[key]:val}};
+    const patch=kind==='note'?{note:val}:{[kind]:{[key]:val}};if(kind==='v'&&rec.pre?.[key])patch.pre={[key]:null};
     persist('mod/'+mid+'_'+y,{module:mid,year:+y,m:{[mm]:patch}});
-    const m=modDef(mid);const lbl=kind==='adj'?'Adjustment: '+(m.groups.find(g=>g.id===key)?.label||key):kind==='note'?'Note':(m.groups.flatMap(g=>g.lines).concat(m.info||[]).find(l=>l.id===key)?.label||key);
-    audit(m.name,ymLabel(ym),lbl,old,val);render();return}
+    const m=modDef(mid);const lbl=kind==='adj'?'Adjustment: '+(m.groups.find(g=>g.id===key)?.label||key):kind==='note'?'Note':kind==='inv'?'Body Corporate invoice total':(m.groups.flatMap(g=>g.lines).concat(m.info||[]).find(l=>l.id===key)?.label||key);
+    audit(m.name,ymLabel(ym),lbl,old,val);settle();return}
   if(t.dataset.set){const c=C();const path=t.dataset.set.split('.');let o=c;for(const p of path.slice(0,-1))o=o[p];const k=path[path.length-1];let v=k==='tariffName'?t.value.trim():parseNum(t.value);if(v==null||v===undefined){toast('Please enter a number.');render();return}if(k==='vatRate')v=v/100;const old=o[k];if(old===v)return;o[k]=v;audit('Settings',t.dataset.set,'changed',old,v);persistSet('cfg/main');render();return}
   if(t.dataset.band){const [i,k]=t.dataset.band.split('|');const b=C().water.bands[+i];const v=parseNum(t.value);if(v===undefined||(k==='rate'&&v==null)){toast('Please enter a number.');render();return}const old=b[k];b[k]=v;audit('Settings','Water tariff band '+(+i+1),k,old,v);persistSet('cfg/main');render();return}
   if(t.dataset.wkl!=null){UI.wkl=parseNum(t.value)||0;render();return}
 });
 V.addEventListener('input',e=>{const t=e.target;if(t.dataset.aq!=null){UI.aq=t.value;clearTimeout(V._aq);V._aq=setTimeout(()=>{render()},300)}});
-V.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.cell){e.preventDefault();const all=[...V.querySelectorAll('input[data-cell]')];const i=all.indexOf(e.target);const cols=12;(all[i+cols]||all[i+1])?.focus()}});
+V.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.cell){e.preventDefault();const all=[...V.querySelectorAll('input[data-cell]')];const i=all.indexOf(e.target);const n=modView(page)==='year'?all[i+12]||all[i+1]:all[i+1];if(n){n.focus();n.select()}else e.target.blur()}});
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!S.cfg)return;const d=t.dataset;
   if(d.pay){const [r,ym]=d.pay.split('|');openPay(r,ym)}
   else if(d.bm){const [b,n]=d.bm.split('|');UI.bm[b]=addM(UI.bm[b]||curYM(),+n);if(UI.bm[b]>curYM())UI.bm[b]=curYM();saveUI();render()}
+  else if(d.mm){const [m,n]=d.mm.split('|');UI.mm=UI.mm||{};const to=addM(UI.mm[m]||curYM(),+n);if(to<=addM(curYM(),1))UI.mm[m]=to===curYM()?null:to;saveUI();render()}
+  else if(d.mv){UI.mv=UI.mv||{};UI.mv[d.mv]=modView(d.mv)==='month'?'year':'month';saveUI();render()}
   else if(d.bv){UI.bv=UI.bv||{};UI.bv[d.bv]=(UI.bv[d.bv]||'month')==='month'?'year':'month';saveUI();render()}
   else if(d.addline){const [m,g]=d.addline.split('|');addLine(m,g)}
   else if(d.ebuy)editBuy(d.ebuy);else if(d.ebal)editBal(d.ebal);else if(d.eread)editRead(d.eread);
@@ -554,6 +668,7 @@ function xlsx(y){const X=window.XLSX;const wb=X.utils.book_new();const ms=[...Ar
   add('Per property',[['Property',...MN,'Year'],...props.map(p=>{const v=ms.map(ym=>r2(spend({...UI.f,prop:'',bank:'',cat:''},ym)[p]||0));return [propName(p==='general'?'':p),...v,r2(v.reduce((a,b)=>a+b,0))]})]);
   for(const b of C().banks){const regs=C().register.filter(r=>r.bank===b.id);const rows=[['Account',...MN,'Year']];const tot=ms.map(()=>0);for(const r of regs){const v=ms.map((m,i)=>{if(!regMonths(r).includes(m))return null;const a=resolve(r,m).amount;tot[i]+=a||0;return a});rows.push([r.name,...v,r2(v.reduce((a,b)=>a+(b||0),0))])}rows.push(['Total',...tot.map(r2),r2(tot.reduce((a,b)=>a+b,0))]);add(b.name,rows)}
   for(const m of C().modules){const rows=[[m.name,...MN,'Year']];for(const g of m.groups){rows.push([g.label+(g.vat?' (lines excl. VAT)':'')]);for(const l of g.lines){const v=ms.map(x=>{const a=mrec(m.id,x)?.v?.[l.id];return isv(a)?+a:null});rows.push(['  '+l.label,...v,r2(v.reduce((a,b)=>a+(b||0),0))])}const av=ms.map(x=>{const a=mrec(m.id,x)?.adj?.[g.id];return isv(a)?+a:null});if(av.some(x=>x!=null))rows.push(['  Adjustment',...av,r2(av.reduce((a,b)=>a+(b||0),0))]);const t=ms.map(x=>gTotal(m.id,x,g));rows.push([g.label+' total',...t,r2(t.reduce((a,b)=>a+(b||0),0))])}
+    if(hasBC(m)){const cs=ms.map(x=>bcCheck(m,x));rows.push(['Body Corporate total'+(m.bcRefuse?' incl. refuse':''),...cs.map(c=>c.total),r2(cs.reduce((a,c)=>a+(c.total||0),0))],['Total on invoice',...cs.map(c=>c.inv)],['Difference',...cs.map(c=>c.diff)])}
     if(m.info)for(const l of m.info)rows.push([l.label,...ms.map(x=>{const a=mrec(m.id,x)?.i?.[l.id];return isv(a)?+a:null})]);rows.push(['Notes',...ms.map(x=>mrec(m.id,x)?.note||'')]);add(m.short||m.name,rows)}
   add('Prepaid',[['Date','Amount','kWh','Charges','Per kWh','Note'],...[...S.prepaid.buys].sort((a,b)=>a.date.localeCompare(b.date)).map(b=>[b.date,+b.amount,+b.units,+b.charges||0,b.units?r2(b.amount/b.units):null,b.note||'']),[],['Balance reading date','kWh left','Note'],...[...S.prepaid.bals].sort((a,b)=>a.date.localeCompare(b.date)).map(b=>[b.date,+b.kwh,b.note||''])]);
   add('Water',[['Bill month','Start','End','kl used','Days','Tariff estimate','Water billed','Above alert'],...waterBills(y).filter(x=>x.kl!=null).map(x=>[x.ym,+x.start,+x.end,x.kl,x.days??null,x.cost,x.billed,x.alert?'Yes':'No']),[],['Reading date','Reading (kl)','Used','Days','Per 30 days','Note'],...readingsCalc().map(r=>[r.date,+r.reading,r.used??null,r.days??null,r.per30??null,r.note||''])]);
@@ -577,7 +692,7 @@ function pdf(y,m){const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'l
 /* ---------- start (Supabase) ---------- */
 $('#today').textContent='Today: '+dShow(todayStr());
 const SB_URL=(window.HOMEACC||{}).supabaseUrl,SB_KEY=(window.HOMEACC||{}).supabaseKey;
-function signInView(msg){$('#nav').innerHTML='';$('#view').innerHTML='<section style="max-width:420px"><h2>Sign in</h2><p class="muted">Your accounts are stored in your own Supabase database. Only your login can read them.</p>'+(msg?'<p class="note">'+esc(msg)+'</p>':'')+'<form id="li"><label>Email<input id="liE" type="email" autocomplete="username" required></label><label style="margin-top:10px">Password<input id="liP" type="password" autocomplete="current-password" required></label><div class="acts" style="display:flex;gap:10px;margin-top:14px"><button class="pri" type="submit">Sign in</button><button type="button" id="liNew">Create my login</button></div></form></section>';
+function signInView(msg){shown='';$('#nav').innerHTML='';$('#view').innerHTML='<section style="max-width:420px"><h2>Sign in</h2><p class="muted">Your accounts are stored in your own Supabase database. Only your login can read them.</p>'+(msg?'<p class="note">'+esc(msg)+'</p>':'')+'<form id="li"><label>Email<input id="liE" type="email" autocomplete="username" required></label><label style="margin-top:10px">Password<input id="liP" type="password" autocomplete="current-password" required></label><div class="acts" style="display:flex;gap:10px;margin-top:14px"><button class="pri" type="submit">Sign in</button><button type="button" id="liNew">Create my login</button></div></form></section>';
   const go=async(create)=>{const email=$('#liE').value.trim(),password=$('#liP').value;if(!email||password.length<8)return signInView('Enter your email and a password of at least 8 characters.');
     $('#view').querySelectorAll('button').forEach(b=>b.disabled=true);note(create?'Creating your login…':'Signing in…');
     let r;try{r=create?await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await sb.auth.signInWithPassword({email,password})}catch(x){note('');return signInView('Could not reach Supabase: '+(x&&x.message||x))}
@@ -592,7 +707,7 @@ async function boot(){
   S={cfg:null,mod:{},obl:{},water:{list:[]},prepaid:{buys:[],bals:[]},flags:{list:[]},audit:{}};
   for(const r of data){const [col,id]=r.path.split('/');exists.add(r.path);const v=r.data;if(col==='cfg')S.cfg=v;else if(col==='mod')S.mod[id]=v;else if(col==='obl')S.obl[id]=v;else if(col==='water')S.water=v;else if(col==='prepaid')S.prepaid=v;else if(col==='flags')S.flags=v;else if(col==='audit')S.audit[id]=v}
   S.water.list=S.water.list||[];S.prepaid.buys=S.prepaid.buys||[];S.prepaid.bals=S.prepaid.bals||[];S.flags.list=S.flags.list||[];
-  ready=true;confirmed=true;if(S.cfg)generate();route();
+  ready=true;confirmed=true;if(S.cfg){generate();carryForward()}route();
 }
 document.addEventListener('change',async e=>{if(e.target.id!=='seedFile'||!e.target.files[0])return;let seed;try{seed=JSON.parse(await e.target.files[0].text())}catch(x){return toast('That file is not a Home accounts data file.')}
   if(!seed['cfg/main'])return toast('That file is not a Home accounts data file.');
