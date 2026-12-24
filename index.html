@@ -127,6 +127,9 @@ tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
 .dlg .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin:12px 0}
 .dlg .acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:16px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:30;font-size:14.5px;max-width:90vw}
+.newver{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:15;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 28px);padding:8px 8px 8px 18px;border-radius:14px;background:var(--ink);color:var(--bg);font-weight:500;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.newver button{flex:none}
+body:has(.newver) .toast{bottom:92px}body:has(.newver) main{padding-bottom:120px}
 .monthnav{display:flex;align-items:center;gap:8px}
 .monthnav b{font-family:"Space Grotesk";font-size:20px;font-weight:500;min-width:150px;text-align:center}
 .status-big{font-family:"Space Grotesk";font-size:clamp(26px,4vw,38px);line-height:1.1}
@@ -149,6 +152,8 @@ tr.tot td{font-weight:600;border-top:2px solid var(--ink)}
 <script src="config.js"></script>
 <script>
 {
+// The code this tab is running, compared with the published page to notice a new version.
+const RUNNING=[document.currentScript.textContent,document.querySelector('style').textContent];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r2=x=>Math.round((+x+Number.EPSILON)*100)/100;
@@ -175,11 +180,12 @@ let sb=null,me=null,db=null,S={cfg:null,mod:{},obl:{},water:{list:[]},prepaid:{b
 const exists=new Set();let ready=false,confirmed=false;
 let UI={};try{UI=JSON.parse(localStorage.getItem('homeacc-ui')||'{}')}catch(e){}
 const saveUI=()=>{try{localStorage.setItem('homeacc-ui',JSON.stringify(UI))}catch(e){}};
-UI.mm={}; // always open a property page on the current month
+UI.mm={}; // always open a property page on the current month, except after a new version refresh
+try{UI.mm=JSON.parse(sessionStorage.getItem('homeacc-mm'))||{};sessionStorage.removeItem('homeacc-mm')}catch(e){}
 if(!UI.f)UI.f={year:curYM().slice(0,4),month:curYM().slice(5),prop:'',bank:'',cat:'',st:''};
 
 /* ---------- storage ---------- */
-const q={};
+const q={},unsaved=new Set();
 function local(col,id){
   if(col==='cfg')return S.cfg||(S.cfg={});
   if(col==='mod')return S.mod[id]||(S.mod[id]={});
@@ -190,7 +196,7 @@ function local(col,id){
   if(col==='audit')return S.audit[id]||(S.audit[id]={list:[]});
 }
 function deepMerge(t,p){for(const k in p){const v=p[k];if(v&&typeof v==='object'&&!Array.isArray(v)){if(!t[k]||typeof t[k]!=='object')t[k]={};deepMerge(t[k],v)}else t[k]=v}return t}
-function enqueue(path,fn){q[path]=(q[path]||Promise.resolve()).then(fn).catch(e=>{console.error(e);toast('Could not save this change ('+(e&&e.code||'error')+'). Please try again.')});return q[path]}
+function enqueue(path,fn){q[path]=(q[path]||Promise.resolve()).then(fn).then(()=>{unsaved.delete(path)}).catch(e=>{unsaved.add(path);console.error(e);toast('Could not save this change ('+(e&&e.code||'error')+'). Please try again.')});return q[path]}
 async function sbSave(path){const [col,id]=path.split('/');const {error}=await sb.from('docs').upsert({owner:me.id,path,data:structuredClone(local(col,id)),updated_at:new Date().toISOString()},{onConflict:'owner,path'});if(error)throw {code:error.message}}
 function persist(path,patch){
   if(!sb||!me)return toast('Please sign in first.');
@@ -846,6 +852,46 @@ function pdf(y,m){const {jsPDF}=window.jspdf;const doc=new jsPDF({orientation:'l
   const wb=waterBills(y).filter(x=>x.kl!=null&&(!m||x.ym.slice(5)===m));
   if(wb.length)doc.autoTable({head:[['Municipal water (bill)','kl used','Tariff estimate','Water billed','Above alert']],body:wb.map(x=>[ymLabel(x.ym),String(x.kl),fmtN(x.cost),fmtN(x.billed),x.alert?'Yes':'No']),theme:'grid',headStyles:{fillColor:[11,11,16]},styles:{fontSize:8}});
   return doc.output('blob');}
+
+/* ---------- new version message ---------- */
+// GitHub Pages lets browsers keep a page for 10 minutes, so both the check and the refresh go around the saved copy.
+if(/^\?v=\d+$/.test(location.search))history.replaceState(null,'',location.pathname+location.hash);
+let checkedAt=0;
+async function checkVersion(){
+  if(document.hidden||$('.newver')||Date.now()-checkedAt<60e3)return;
+  checkedAt=Date.now();
+  try{
+    const r=await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+    const html=(await r.text()).replace(/\r\n/g,'\n');
+    if(!html.includes('<title>Home accounts</title>')||RUNNING.every(t=>html.includes(t))||$('.newver'))return;
+  }catch(e){return} // offline: try again at the next check
+  const el=document.createElement('div');el.className='newver';el.setAttribute('role','status');
+  el.innerHTML='<span>New version available</span><button class="pri">Refresh</button>';
+  const b=el.querySelector('button');
+  b.addEventListener('mousedown',e=>e.preventDefault()); // keep the cursor in the cell so refreshNow can save it
+  b.addEventListener('click',()=>refreshNow(b));
+  document.body.append(el);
+}
+async function refreshNow(b){
+  if($('#layer').innerHTML)return toast('Save or cancel the open form first, then refresh.');
+  // Leaving the cell saves what was typed in it.
+  const a=document.activeElement,bad=a&&/^(decimal|numeric)$/.test(a.inputMode)&&parseNum(a.value)===undefined;
+  if(a&&a!==b)a.blur();
+  if(bad)return;
+  const stop=t=>{b.disabled=false;b.textContent='Refresh';toast(t)};
+  b.disabled=true;b.textContent='Refreshing…';
+  await Promise.all(Object.values(q));
+  if(unsaved.size)await Promise.all([...unsaved].map(persistSet));
+  if(unsaved.size)return stop('Your last change is not saved yet, so the page was not refreshed. Check your internet connection and try again.');
+  try{await fetch(location.pathname,{cache:'reload'})} // replace the saved copy that bookmarks open
+  catch(e){return stop('Could not reach the site. Check your internet connection and try again.')}
+  try{sessionStorage.setItem('homeacc-mm',JSON.stringify(UI.mm||{}))}catch(e){}
+  location.replace(location.pathname+'?v='+Date.now()+location.hash);
+}
+checkVersion();
+setInterval(checkVersion,5*60e3);
+document.addEventListener('visibilitychange',checkVersion);
+for(const ev of ['focus','pageshow','online'])window.addEventListener(ev,checkVersion);
 
 /* ---------- start (Supabase) ---------- */
 $('#today').textContent='Today: '+dShow(todayStr());
