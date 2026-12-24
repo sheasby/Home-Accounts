@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e6f1ea);--mut:light-dark(#5a6168,#97ab9f);--line:light-dark(#e2e6e4,#1c3127);--mist:light-dark(#eafaf2,#0c2118);--card:light-dark(#ffffff,#0a1a12);--sig:#00a862;--sigd:light-dark(#007a47,#3fd08e);--red:light-dark(#c62828,#ff7b72);--redbg:light-dark(#fdecea,#3a1513);--amb:light-dark(#9a5b00,#ffc25c);--ambbg:light-dark(#fff4de,#33260b);--okbg:light-dark(#e3f7ec,#0f2e1f);--p-soetdoring:#00a862;--p-carissa:#2f6fdb;--p-bridles:#e08a00;--p-general:#8a8f98}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e6f1ea);--mut:light-dark(#5a6168,#97ab9f);--line:light-dark(#e2e6e4,#1c3127);--mist:light-dark(#eafaf2,#0c2118);--card:light-dark(#ffffff,#0a1a12);--sig:#00a862;--sigd:light-dark(#007a47,#3fd08e);--red:light-dark(#c62828,#ff7b72);--redbg:light-dark(#fdecea,#3a1513);--amb:light-dark(#9a5b00,#ffc25c);--ambbg:light-dark(#fff4de,#33260b);--okbg:light-dark(#e3f7ec,#0f2e1f);--p-soetdoring:#00a862;--p-carissa:#2f6fdb;--p-bridles:#e08a00;--p-general:#8a8f98;--u-elec:#e08a00;--u-water:#2f6fdb}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
@@ -601,7 +601,7 @@ function utilityChart(m,id,label,all,sel){
   return '<div class="panel"><h3>'+esc(label)+'</h3><p style="margin:8px 0 6px"><b>'+fmt(val(last))+'</b> in '+esc(ymLabel(last))+', '+vs(val(last))+'</p>'+
     '<div class="keys"><span><i class="avgkey"></i>Average '+fmt(avg)+' a month, over '+got.length+' month'+(got.length>1?'s':'')+'</span></div>'+
     '<div class="uplot" role="img" aria-label="'+esc(label+' per month. Average '+fmt(avg)+'. '+got.map(ym=>ymLabel(ym)+' '+fmt(val(ym))).join(', '))+'">'+
-    ms.map(ym=>{const v=val(ym);return '<div class="c" title="'+esc(ymLabel(ym)+': '+(v==null?'not captured yet':fmt(v)+', '+vs(v)))+'">'+(v==null?'<span class="v" style="bottom:0">–</span>':'<div class="b" style="height:'+pct(v)+'%;background:var(--p-'+m.property+',#8a8f98)"></div><span class="v" style="bottom:'+pct(v)+'%">'+fmtN(v,0)+'</span>')+'</div>'}).join('')+
+    ms.map(ym=>{const v=val(ym);return '<div class="c" title="'+esc(ymLabel(ym)+': '+(v==null?'not captured yet':fmt(v)+', '+vs(v)))+'">'+(v==null?'<span class="v" style="bottom:0">–</span>':'<div class="b" style="height:'+pct(v)+'%;background:var(--u-'+id+')"></div><span class="v" style="bottom:'+pct(v)+'%">'+fmtN(v,0)+'</span>')+'</div>'}).join('')+
     '<div class="avg" style="bottom:'+pct(avg)+'%"></div></div><div class="uaxis" aria-hidden="true">'+ms.map(ym=>'<span'+(ym===sel?' class="on"':'')+'>'+MN[+ym.slice(5)-1]+'</span>').join('')+'</div></div>';
 }
 function utilityCharts(m,months,sel){
