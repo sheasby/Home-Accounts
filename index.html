@@ -180,7 +180,7 @@ const slug=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').sl
 
 let sb=null,me=null,db=null,S={cfg:null,mod:{},obl:{},water:{list:[]},prepaid:{buys:[],bals:[]},flags:{list:[]},audit:{}};
 const exists=new Set();let ready=false,confirmed=false;
-let UI={};try{UI=JSON.parse(localStorage.getItem('homeacc-ui')||'{}')}catch(e){}
+let UI={};try{UI=JSON.parse(localStorage.getItem('homeacc-ui')||'{}');delete UI.dofrom}catch(e){}
 const saveUI=()=>{try{localStorage.setItem('homeacc-ui',JSON.stringify(UI))}catch(e){}};
 UI.mm={}; // always open a property page on the current month, except after a new version refresh
 try{UI.mm=JSON.parse(sessionStorage.getItem('homeacc-mm'))||{};sessionStorage.removeItem('homeacc-mm')}catch(e){}
@@ -236,14 +236,27 @@ function oblRec(rid,ym){return S.obl[rid+'_'+ym.slice(0,4)]?.m?.[ym.slice(5)]}
 const PAID_NEXT_MONTH=['std'];
 const isSched=reg=>PAID_NEXT_MONTH.includes(reg.bank)||isBCReg(reg);
 function dueDate(reg,ym){return isSched(reg)?addM(ym,1)+'-01':ym+'-'+pad(Math.min(reg.dueDay||1,dim(ym)))}
+// What a debit order is set to take, entered by hand. Each entry in reg.set applies from its month until the next one;
+// an empty amount means the debit order follows the bill again.
+const isDebit=reg=>reg.method==='Debit order';
+function setAmount(reg,ym){
+  let hit=null;for(const s of reg.set||[])if(s.from<=ym&&(!hit||s.from>hit.from))hit=s;
+  return isDebit(reg)&&isv(hit?.amount)?+hit.amount:null;
+}
+function saveSetAmount(reg,from,amount){
+  const old=setAmount(reg,from);if(old===amount)return;
+  reg.set=[...(reg.set||[]).filter(s=>s.from!==from),{from,amount}].sort((a,b)=>a.from.localeCompare(b.from));
+  audit(bankName(reg.bank),reg.name,'Debit order amount from '+ymLabel(from),old,amount);persistSet('cfg/main');
+}
 function resolve(reg,ym){
   const o=oblRec(reg.id,ym)||{};
   const credit=isBCReg(reg)?bcOff(reg,ym):0;let calc=reg.src?groupsTotal(reg.src.module,ym,reg.src.groups):null;
   if(calc!=null&&credit)calc=r2(Math.max(0,calc-credit));
   let est=null;
   if(calc==null&&reg.estimate){for(let i=1;i<=12;i++){const p=addM(ym,-i);if(p<reg.start)break;const c=reg.src?groupsTotal(reg.src.module,p,reg.src.groups):null;const po=oblRec(reg.id,p);const v=po?.ov??c??(reg.src?null:po?.paid);if(v!=null){est=v;break}}}
-  let amount=null,source='none';
-  if(isv(o.ov)){amount=+o.ov;source='override'}else if(calc!=null){amount=calc;source='linked'}else if(!reg.src&&isv(o.paid)){amount=+o.paid;source='override'}else if(est!=null){amount=est;source='estimate'}else if(isv(reg.amount)){amount=+reg.amount;source='default'}
+  const set=setAmount(reg,ym);let amount=null,source='none';
+  // once a debit order has gone off, the month keeps the amount that was paid
+  if(isv(o.ov)){amount=+o.ov;source='override'}else if(set!=null){amount=isv(o.paid)?+o.paid:set;source='set'}else if(calc!=null){amount=calc;source='linked'}else if(!reg.src&&isv(o.paid)){amount=+o.paid;source='override'}else if(est!=null){amount=est;source='estimate'}else if(isv(reg.amount)){amount=+reg.amount;source='default'}
   const paid=isv(o.paid)?+o.paid:credit>0&&amount===0?0:null;const due=dueDate(reg,ym);
   const bal=r2((amount||0)-(paid||0));
   let st;const td=todayStr();
@@ -252,7 +265,7 @@ function resolve(reg,ym){
   else if(td>due)st='Overdue';
   else if(daysBetween(td,due)<=C().dueSoonDays)st='Due';
   else st='Outstanding';
-  return {reg,ym,o,calc,credit,est,amount,source,paid,pd:o.pd||null,due,bal:st==='Paid'?0:bal,st,diff:isv(o.ov)&&calc!=null&&Math.abs(+o.ov-calc)>0.004,imported:!!o.imp};
+  return {reg,ym,o,calc,credit,est,set,how:source==='set'&&calc!=null&&Math.abs(amount-calc)>0.004?'Set amount, the bill says '+fmt(calc):'',amount,source,paid,pd:o.pd||null,due,bal:st==='Paid'?0:bal,st,diff:isv(o.ov)&&calc!=null&&Math.abs(+o.ov-calc)>0.004,imported:!!o.imp};
 }
 function regMonths(reg,upto){const out=[];const end=upto||curYM();for(let ym=reg.start;ym<=end;ym=addM(ym,1)){if(reg.end&&ym>reg.end)break;if(!reg.active&&!oblRec(reg.id,ym))continue;out.push(ym)}return out}
 function allObs(){const out=[];for(const reg of C().register)for(const ym of regMonths(reg))out.push(resolve(reg,ym));return out}
@@ -283,7 +296,7 @@ function carryAmount(m,l,ym){
   // the payment only stands for the line when nothing else is in the group's total
   if(!isDebitRates(m,g)||g.lines.length>1||+(rec?.adj?.[g.id]||0))return v;
   const reg=C().register.find(r=>r.src?.module===m.id&&r.src.groups.join()===g.id),o=reg&&resolve(reg,ym);
-  return o?.st==='Paid'?o.paid:v;
+  return o?.st==='Paid'&&o.source!=='set'?o.paid:v; // a set amount says nothing about the bill
 }
 function carryForward(){
   if(!confirmed)return;const cur=curYM();
@@ -518,7 +531,7 @@ function pgDash(){
 function catBars(f,sel){const ct={};for(const o of sel)ct[o.reg.cat]=(ct[o.reg.cat]||0)+(o.amount||0);const pp=C().prepaid;if(!f.bank&&(!f.prop||f.prop===pp.property)&&(!f.cat||f.cat==='Electricity')){const pb=prepaidByMonth();for(const k in pb)if(k.startsWith(f.year)&&(!f.month||k.slice(5)===f.month))ct.Electricity=(ct.Electricity||0)+pb[k].r}
   const mx=Math.max(1,...Object.values(ct));return Object.entries(ct).sort((a,b)=>b[1]-a[1]).map(([c,v])=>'<div class="hbar"><span>'+esc(c)+'</span><div class="t" style="width:'+(v/mx*100)+'%;background:var(--ink);opacity:.75"></div><span class="n">'+fmt(v,0)+'</span></div>').join('')||'<p class="muted">Nothing in this selection.</p>'}
 function attention(list){if(!list.length)return '<p class="lbl">Nothing overdue or due in the next '+C().dueSoonDays+' days.</p>';return '<div class="lbl" style="margin-bottom:6px">Needs attention</div>'+list.map(o=>'<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>'+pill(o.st)+' '+esc(o.reg.name)+' <span class="tag">'+esc(ymShort(o.ym))+', '+esc(dueText(o))+'</span></span><span style="white-space:nowrap;flex:none">'+fmt(o.bal)+' <button class="sm" data-pay="'+esc(o.reg.id)+'|'+o.ym+'">Pay</button></span></div>').join('')}
-const srcLabel={override:'Entered',linked:'From module',estimate:'Estimate',default:'Default',none:'Awaiting bill'};
+const srcLabel={override:'Entered',linked:'From module',set:'Set amount',estimate:'Estimate',default:'Default',none:'Awaiting bill'};
 function oblTable(list,showMonth){
   if(!list.length)return '<p class="muted">No obligations match.</p>';
   return '<div class="scroll"><table class="stack"><thead><tr>'+(showMonth?'<th>Month</th>':'')+'<th>Account</th><th>Bank</th><th>Property</th><th>Due</th><th class="n">Payable</th><th class="n">Paid</th><th>Paid on</th><th class="n">Balance</th><th>Status</th><th></th></tr></thead><tbody>'+
@@ -560,16 +573,16 @@ function openPay(rid,ym){
   if(rid.startsWith('bc:'))return openPayBC(rid,ym);
   const reg=C().register.find(r=>r.id===rid);const o=resolve(reg,ym);
   const linkedTxt=o.calc!=null?'Linked amount from '+esc(modDef(reg.src.module).name)+': '+fmt(o.calc):o.est!=null?'Estimated from earlier months: '+fmt(o.est):reg.src?'No bill captured yet for this month in '+esc(modDef(reg.src.module).name)+'.':'This account has no linked module; enter the amount for the month.';
-  dialog('<h3>'+esc(reg.name)+', '+esc(ymLabel(ym))+'</h3><p class="muted" style="margin:0">'+esc(bankName(reg.bank))+' · '+esc(reg.payee||'')+' · '+esc(dueText(o))+'</p><p class="tag">'+linkedTxt+'</p>'+
+  dialog('<h3>'+esc(reg.name)+', '+esc(ymLabel(ym))+'</h3><p class="muted" style="margin:0">'+esc(bankName(reg.bank))+' · '+esc(reg.payee||'')+' · '+esc(dueText(o))+'</p><p class="tag">'+(o.set!=null?'Debit order set at '+fmt(o.set)+'. ':'')+linkedTxt+'</p>'+
    (o.paid!=null?'<p class="note" style="margin:8px 0">Already recorded as paid: '+fmt(o.paid)+(o.pd?' on '+esc(dShow(o.pd)):'')+'. Saving replaces that payment record, so the payment is not counted twice.</p>':'')+
-   '<div class="row"><label>Amount payable ('+(reg.src?'leave blank to use the linked amount':'from this month\'s bill')+')<input id="pAmt" inputmode="decimal" value="'+(isv(o.o.ov)?esc(o.o.ov):'')+'" placeholder="'+esc(o.calc??o.est??reg.amount??'')+'"></label></div>'+
+   '<div class="row"><label>Amount payable ('+(reg.src?o.set!=null?'leave blank to use the set amount':'leave blank to use the linked amount':'from this month\'s bill')+')<input id="pAmt" inputmode="decimal" value="'+(isv(o.o.ov)?esc(o.o.ov):'')+'" placeholder="'+esc(o.set??o.calc??o.est??reg.amount??'')+'"></label></div>'+
    '<div class="row"><label>Amount paid<input id="pPaid" inputmode="decimal" value="'+(o.paid!=null?esc(o.paid):'')+'"></label><label>Date paid<input id="pDate" type="date" value="'+esc(o.pd||'')+'"></label></div>'+
    '<label>Note<textarea id="pNote" rows="2">'+esc(o.o.note||'')+'</textarea></label>'+
    '<div class="acts">'+(o.paid!=null?'<button id="pClear">Clear payment</button>':'')+'<button data-close>Cancel</button><button id="pFull">Paid in full today</button><button class="pri" id="pSave">Save</button></div>',d=>{
     const save=(fullToday)=>{
       const ov=parseNum(d.querySelector('#pAmt').value);let paid=parseNum(d.querySelector('#pPaid').value);let pd=d.querySelector('#pDate').value||null;const nt=d.querySelector('#pNote').value.trim();
       if(ov===undefined||paid===undefined)return toast('Please enter amounts as numbers, for example 1234.56');
-      const amt=ov??o.calc??o.est??reg.amount??0;
+      const amt=ov??o.set??o.calc??o.est??reg.amount??0;
       if(fullToday){paid=r2(amt);pd=todayStr()}
       if(paid!=null&&!pd)pd=todayStr();
       recordPay(reg,ym,{ov,paid,pd,note:nt||null});
@@ -581,6 +594,14 @@ function openPay(rid,ym){
 }
 
 /* ---------- bank register page ---------- */
+// The change starts with the oldest Body Corporate bill still to be paid, because its balance depends on the debit order.
+function debitPanel(bid,ym,early){
+  const regs=C().register.filter(r=>r.bank===bid&&r.active&&isDebit(r)&&r.src);if(!regs.length)return '';
+  const from=UI.dofrom?.[bid]||early.filter(o=>o.parts).map(o=>o.ym).sort()[0]||ym,ms=[...new Set([from,...[3,2,1,0].map(i=>addM(ym,-i))])].sort();
+  return '<section><div class="sh"><h3 style="flex:1">Debit order amounts</h3><label>Starting with<select data-dofrom="'+esc(bid)+'">'+ms.map(m=>opt(m,ymLabel(m),from)).join('')+'</select></label></div><div class="scroll"><table class="stack"><thead><tr><th>Debit order</th><th class="n">On the bill, '+esc(ymLabel(from))+'</th><th class="n">Set amount</th></tr></thead><tbody>'+
+    regs.map(r=>{const o=resolve(r,from);return '<tr><td><b>'+esc(r.name)+'</b></td><td class="n">'+fmt(o.calc)+'</td><td class="n"><input data-doset="'+esc(r.id)+'|'+from+'" inputmode="decimal" autocomplete="off" style="max-width:130px;text-align:right" value="'+(o.set!=null?esc(o.set):'')+'" placeholder="Same as bill" aria-label="'+esc(r.name+', set amount from '+ymLabel(from))+'"></td></tr>'}).join('')+
+    '</tbody></table></div><p class="tag">Enter what the debit order is set for at the bank. It applies every month from '+esc(ymLabel(from))+' until you change it. Months already recorded as paid keep the amount that was paid. Any difference from the actual levies goes into the balance you pay. Leave it blank to follow the bill.</p></section>';
+}
 function pgBank(bid){
   const b=C().banks.find(x=>x.id===bid);UI.bm=UI.bm||{};const ym=UI.bm[bid]||curYM();const view=UI.bv?.[bid]||'month';
   const rows=bankRows(bid);
@@ -597,6 +618,7 @@ function pgBank(bid){
     h+=split?'<h3>To pay yourself</h3>'+oblTable(hand,false)+'<h3 style="margin-top:22px">Debit orders</h3>'+oblTable(auto,false):oblTable(list,false);
     if(sched)h+='<p class="tag">Bills on this account are paid on the 1st of the following month. They stay scheduled until you record the payment.</p>';
     else if(split)h+='<p class="tag">Body Corporate balances are paid on the 1st of the following month. They stay scheduled until you record the payment.</p>';
+    if(split)h+=debitPanel(bid,ym,early);
     h+='<p class="tag">Obligations are created automatically on the 1st of each month for every active account in the register. Amounts linked to a module update when you capture that month\'s bill. Change the register under <a href="#settings">Settings</a>.</p>';
   }else{
     const y=ym.slice(0,4);const ms=[...Array(12)].map((_,i)=>y+'-'+pad(i+1));
@@ -855,6 +877,8 @@ const V=$('#view');
 V.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.f!=null){UI.f[t.dataset.f]=t.value;saveUI();render();return}
   if(t.dataset.my){UI.my[t.dataset.my]=t.value;saveUI();render();return}
+  if(t.dataset.dofrom){(UI.dofrom=UI.dofrom||{})[t.dataset.dofrom]=t.value;render();return}
+  if(t.dataset.doset){const [rid,from]=t.dataset.doset.split('|');const r=C().register.find(x=>x.id===rid),v=parseNum(t.value);if(v===undefined||v<0){toast('Please enter a number, for example 1234.56');t.value=setAmount(r,from)??'';return}saveSetAmount(r,from,v??null);settle();return}
   if(t.dataset.bcref){const m=modDef(t.dataset.bcref);m.bcRefuse=t.checked;audit(m.name,'Body Corporate total','Refuse on invoice',t.checked?'No':'Yes',t.checked?'Yes':'No');persistSet('cfg/main');render();return}
   if(t.dataset.cell){const [mid,ym,kind,key]=t.dataset.cell.split('|');const y=ym.slice(0,4),mm=ym.slice(5);const rec=mrec(mid,ym)||{};
     let val;if(kind==='note')val=t.value.trim()||null;else{val=parseNum(t.value);if(val===undefined){toast('Please enter a number, for example 1234.56');t.value=isv(rec[kind]?.[key])?rec[kind][key]:'';return}}
@@ -872,7 +896,7 @@ V.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset.cell){e.pr
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t||!S.cfg)return;const d=t.dataset;
   if(d.pay){const [r,ym]=d.pay.split('|');openPay(r,ym)}
   else if(d.cap){const [m,ym]=d.cap.split('|');UI.mm[m]=ym===curYM()?null:ym;UI.mv={...UI.mv,[m]:'month'};saveUI();location.hash=m}
-  else if(d.bm){const [b,n]=d.bm.split('|');UI.bm[b]=addM(UI.bm[b]||curYM(),+n);if(UI.bm[b]>curYM())UI.bm[b]=curYM();saveUI();render()}
+  else if(d.bm){const [b,n]=d.bm.split('|');delete UI.dofrom;UI.bm[b]=addM(UI.bm[b]||curYM(),+n);if(UI.bm[b]>curYM())UI.bm[b]=curYM();saveUI();render()}
   else if(d.mm){const [m,n]=d.mm.split('|');UI.mm=UI.mm||{};const to=addM(UI.mm[m]||curYM(),+n);if(to<=addM(curYM(),1))UI.mm[m]=to===curYM()?null:to;saveUI();render()}
   else if(d.mv){UI.mv=UI.mv||{};UI.mv[d.mv]=modView(d.mv)==='month'?'year':'month';saveUI();render()}
   else if(d.bv){UI.bv=UI.bv||{};UI.bv[d.bv]=(UI.bv[d.bv]||'month')==='month'?'year':'month';saveUI();render()}
