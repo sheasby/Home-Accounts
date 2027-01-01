@@ -238,13 +238,13 @@ const isSched=reg=>PAID_NEXT_MONTH.includes(reg.bank)||isBCReg(reg);
 function dueDate(reg,ym){return isSched(reg)?addM(ym,1)+'-01':ym+'-'+pad(Math.min(reg.dueDay||1,dim(ym)))}
 function resolve(reg,ym){
   const o=oblRec(reg.id,ym)||{};
-  const credit=isBCReg(reg)?bcCreditFor(reg,ym):0;let calc=reg.src?groupsTotal(reg.src.module,ym,reg.src.groups):null;
+  const credit=isBCReg(reg)?bcOff(reg,ym):0;let calc=reg.src?groupsTotal(reg.src.module,ym,reg.src.groups):null;
   if(calc!=null&&credit)calc=r2(Math.max(0,calc-credit));
   let est=null;
   if(calc==null&&reg.estimate){for(let i=1;i<=12;i++){const p=addM(ym,-i);if(p<reg.start)break;const c=reg.src?groupsTotal(reg.src.module,p,reg.src.groups):null;const po=oblRec(reg.id,p);const v=po?.ov??c??(reg.src?null:po?.paid);if(v!=null){est=v;break}}}
   let amount=null,source='none';
   if(isv(o.ov)){amount=+o.ov;source='override'}else if(calc!=null){amount=calc;source='linked'}else if(!reg.src&&isv(o.paid)){amount=+o.paid;source='override'}else if(est!=null){amount=est;source='estimate'}else if(isv(reg.amount)){amount=+reg.amount;source='default'}
-  const paid=isv(o.paid)?+o.paid:credit&&amount===0?0:null;const due=dueDate(reg,ym);
+  const paid=isv(o.paid)?+o.paid:credit>0&&amount===0?0:null;const due=dueDate(reg,ym);
   const bal=r2((amount||0)-(paid||0));
   let st;const td=todayStr();
   if(paid!=null&&bal<=0.004)st='Paid';
@@ -302,11 +302,15 @@ const hasBC=m=>['levy','utility'].every(id=>m.groups.some(g=>g.id===id));
 const bcRefuse=m=>m.groups.find(g=>g.id==='refuse'&&g.kind==='memo');
 // A credit on the Body Corporate account, entered as a positive amount, comes off what has to be paid.
 const bcCredit=(mid,ym)=>{const c=mrec(mid,ym)?.inv?.credit;return isv(c)?Math.abs(+c):0};
-// The credit is used up on the utilities first, then on the levies, so the two accounts add up to the amount to pay.
-function bcCreditFor(reg,ym){
-  const mid=reg.src.module,c=bcCredit(mid,ym);if(!c)return 0;
-  const used=Math.min(c,Math.max(0,groupsTotal(mid,ym,['utility'])||0));
-  return reg.src.groups.includes('utility')?(reg.src.groups.length>1?c:used):r2(c-used);
+// The levies debit order as it goes off, which can be entered by hand when it differs from the levies on the bill.
+function bcDebit(mid,ym){
+  const levy=groupsTotal(mid,ym,['levy']),r=C().register.find(r=>r.src?.module===mid&&r.src.groups.join()==='levy');
+  return levy==null||!r?levy:resolve(r,ym).amount;
+}
+// What comes off the utilities to get the balance to pay: the credit, and anything the debit order paid above the levies.
+function bcOff(reg,ym){
+  const mid=reg.src.module;
+  return r2(bcCredit(mid,ym)+(bcDebit(mid,ym)||0)-(groupsTotal(mid,ym,['levy'])||0));
 }
 const bcName=m=>propName(m.property)+' Body Corporate';
 function bcCheck(m,ym){
@@ -316,24 +320,23 @@ function bcCheck(m,ym){
 }
 
 /* ---------- one Body Corporate line per property on a bank register ---------- */
-// The Body Corporate line is what has to be paid by hand: levies and utilities less any credit on the account.
-// Only rates and taxes go off by debit order. Levies and utilities stay separate register accounts underneath,
-// and a payment is split back over them.
-const isBCReg=r=>{const m=r.src&&modDef(r.src.module);return !!m&&hasBC(m)&&r.src.groups.every(g=>g==='levy'||g==='utility')};
+// Each Body Corporate is paid in two amounts: a debit order for the levies, which is its own line, and the balance of the
+// account (mainly water and electricity), which is paid by hand. Balance = total less the debit order less any credit.
+const isBCReg=r=>{const m=r.src&&modDef(r.src.module);return !!m&&hasBC(m)&&r.src.groups.every(g=>g==='utility')};
 function bankRows(bid){
   const rows=[];
   for(const r of C().register.filter(r=>r.bank===bid)){
     if(!isBCReg(r)){rows.push({reg:r,regs:[r]});continue}
     const m=modDef(r.src.module),id='bc:'+bid+':'+m.id;let row=rows.find(x=>x.reg.id===id);
-    if(!row)rows.push(row={bc:true,reg:{id,bank:bid,name:bcName(m),payee:'Levies and utilities, less any credit',property:r.property,src:{module:m.id}},regs:[]});
+    if(!row)rows.push(row={bc:true,reg:{id,bank:bid,name:bcName(m)+' balance',payee:'Balance after the levies debit order',property:r.property,src:{module:m.id}},regs:[]});
     row.regs.push(r);
   }
   return rows;
 }
 function bcWorking(m,ym){
-  const levy=groupsTotal(m.id,ym,['levy']),util=groupsTotal(m.id,ym,['utility']),credit=bcCredit(m.id,ym);
-  if(levy==null&&util==null)return '';
-  return [levy!=null&&'Levies '+fmt(levy),util!=null&&'utilities '+fmt(util),credit&&'less credit '+fmt(credit)].filter(Boolean).join(', ')+(levy==null?'. Levies not captured yet':util==null?'. Utilities not captured yet':'');
+  const levy=groupsTotal(m.id,ym,['levy'])||0,util=groupsTotal(m.id,ym,['utility']),debit=bcDebit(m.id,ym)||0,credit=bcCredit(m.id,ym);
+  if(util==null)return '';
+  return 'Total '+fmt(r2(levy+util))+(debit?', less levies debit order '+fmt(debit):'')+(credit?', less credit '+fmt(credit):'');
 }
 const partLabel=o=>o.reg.src.groups.map(g=>modDef(o.reg.src.module).groups.find(x=>x.id===g)?.label||g).join(', ');
 function resolveRow(row,ym){
@@ -366,10 +369,10 @@ function addPaybackLines(){
   for(const id in PAYBACK){const m=modDef(id),g=m?.groups.find(x=>x.kind==='income');const {line,label}=PAYBACK[id];
     if(!g||g.lines.some(l=>l.id===line))continue;
     g.lines.push({id:line,label});audit('Settings',m.name,'line added',null,g.label+': '+label);n++}
-  // levies are paid by hand with the rest of the Body Corporate bill
-  for(const m of C().modules)for(const g of m.groups)if(g.id==='levy'&&g.label==='Levies (debit order)'){g.label='Levies';n++;
-    for(const r of C().register)if(r.src?.module===m.id&&r.src.groups.join()==='levy'&&r.method==='Debit order')r.method='Monthly';
-    audit('Settings',m.name,'Levies','Debit order','Paid with the Body Corporate bill')}
+  // levies go off by debit order, separately from the balance of the Body Corporate account
+  for(const m of C().modules)for(const g of m.groups)if(hasBC(m)&&g.id==='levy'&&g.label==='Levies'){g.label='Levies (debit order)';n++;
+    for(const r of C().register)if(r.src?.module===m.id&&r.src.groups.join()==='levy'&&r.method==='Monthly')r.method='Debit order';
+    audit('Settings',m.name,'Levies','Paid with the Body Corporate bill','Debit order')}
   if(n)persistSet('cfg/main');
 }
 function payback(m,ym){
@@ -593,7 +596,7 @@ function pgBank(bid){
     if(early.length)h+='<h3>Scheduled to be paid, earlier bills</h3>'+oblTable(early,true)+'<h3 style="margin-top:22px">'+esc(ymLabel(ym))+' bills</h3>';
     h+=split?'<h3>To pay yourself</h3>'+oblTable(hand,false)+'<h3 style="margin-top:22px">Debit orders</h3>'+oblTable(auto,false):oblTable(list,false);
     if(sched)h+='<p class="tag">Bills on this account are paid on the 1st of the following month. They stay scheduled until you record the payment.</p>';
-    else if(split)h+='<p class="tag">Body Corporate bills are paid on the 1st of the following month. They stay scheduled until you record the payment.</p>';
+    else if(split)h+='<p class="tag">Body Corporate balances are paid on the 1st of the following month. They stay scheduled until you record the payment.</p>';
     h+='<p class="tag">Obligations are created automatically on the 1st of each month for every active account in the register. Amounts linked to a module update when you capture that month\'s bill. Change the register under <a href="#settings">Settings</a>.</p>';
   }else{
     const y=ym.slice(0,4);const ms=[...Array(12)].map((_,i)=>y+'-'+pad(i+1));
@@ -837,7 +840,7 @@ function editReg(id){const c=C();const r=c.register.find(x=>x.id===id)||{id:'',b
     persistSet('cfg/main');close();generate();render()}})}
 function addProp(){dialog('<h3>Add property</h3><div class="row"><label>Short name<input id="aN"></label><label>Address<input id="aF"></label></div><label>Type<select id="aK">'+opt('Rental','Rental')+opt('Residence','Residence')+opt('Other','Other')+'</select></label><div class="acts"><button data-close>Cancel</button><button class="pri" id="aS">Add</button></div>',d=>{d.querySelector('#aS').onclick=()=>{const c=C();const name=d.querySelector('#aN').value.trim();if(!name)return toast('Please enter a name.');let id=slug(name);const reserved=['dashboard','prepaid','water','review','audit','settings',...c.banks.map(b=>b.id),...c.modules.map(m=>m.id)];while(reserved.includes(id))id+='-p';
   c.properties.push({id,name,full:d.querySelector('#aF').value.trim(),kind:d.querySelector('#aK').value});
-  c.modules.push({id,name,short:name,property:id,account:'',groups:[{id:'levy',label:'Levies',lines:[{id:'levy',label:'Levies'}]},{id:'utility',label:'Utilities and other charges',lines:[{id:'elec',label:'Electricity'},{id:'water',label:'Water'}]},{id:'rates',label:'City rates',lines:[{id:'rates',label:'Rates and taxes'}]},{id:'income',label:'Rental income',kind:'income',lines:[{id:'rent',label:'Rent'}]}]});
+  c.modules.push({id,name,short:name,property:id,account:'',groups:[{id:'levy',label:'Levies (debit order)',lines:[{id:'levy',label:'Levies'}]},{id:'utility',label:'Utilities and other charges',lines:[{id:'elec',label:'Electricity'},{id:'water',label:'Water'}]},{id:'rates',label:'City rates',lines:[{id:'rates',label:'Rates and taxes'}]},{id:'income',label:'Rental income',kind:'income',lines:[{id:'rent',label:'Rent'}]}]});
   audit('Settings','Property: '+name,'added',null,name);persistSet('cfg/main');close();location.hash=id}})}
 function addSimple(kind){dialog('<h3>Add '+(kind==='bank'?'bank account':'category')+'</h3><label>Name<input id="sN"></label>'+(kind==='bank'?'<label style="margin-top:10px">Account description<input id="sA"></label>':'')+'<div class="acts"><button data-close>Cancel</button><button class="pri" id="sS">Add</button></div>',d=>{d.querySelector('#sS').onclick=()=>{const c=C();const n=d.querySelector('#sN').value.trim();if(!n)return;if(kind==='bank'){let id=slug(n);while(routes().some(r=>r[0]===id))id+='-b';c.banks.push({id,name:n,acc:d.querySelector('#sA').value.trim()})}else if(!c.categories.includes(n))c.categories.push(n);audit('Settings',kind==='bank'?'Bank account':'Category','added',null,n);persistSet('cfg/main');close();render()}})}
 function addLine(mid,gid){dialog('<h3>Add a line</h3><label>Line name<input id="lnN"></label><div class="acts"><button data-close>Cancel</button><button class="pri" id="lnS">Add</button></div>',d=>{d.querySelector('#lnS').onclick=()=>{const n=d.querySelector('#lnN').value.trim();if(!n)return;const g=modDef(mid).groups.find(x=>x.id===gid);let id=slug(n);while(g.lines.some(l=>l.id===id)||modDef(mid).groups.some(gg=>gg.id===id))id+='-x';g.lines.push({id,label:n});audit('Settings',modDef(mid).name,'line added',null,g.label+': '+n);persistSet('cfg/main');close();render()}})}
