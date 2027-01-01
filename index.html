@@ -238,12 +238,13 @@ const isSched=reg=>PAID_NEXT_MONTH.includes(reg.bank);
 function dueDate(reg,ym){return isSched(reg)?addM(ym,1)+'-01':ym+'-'+pad(Math.min(reg.dueDay||1,dim(ym)))}
 function resolve(reg,ym){
   const o=oblRec(reg.id,ym)||{};
-  const calc=reg.src?groupsTotal(reg.src.module,ym,reg.src.groups):null;
+  const credit=isBCReg(reg)?bcCredit(reg.src.module,ym):0;let calc=reg.src?groupsTotal(reg.src.module,ym,reg.src.groups):null;
+  if(calc!=null&&credit)calc=r2(Math.max(0,calc-credit));
   let est=null;
   if(calc==null&&reg.estimate){for(let i=1;i<=12;i++){const p=addM(ym,-i);if(p<reg.start)break;const c=reg.src?groupsTotal(reg.src.module,p,reg.src.groups):null;const po=oblRec(reg.id,p);const v=po?.ov??c??(reg.src?null:po?.paid);if(v!=null){est=v;break}}}
   let amount=null,source='none';
   if(isv(o.ov)){amount=+o.ov;source='override'}else if(calc!=null){amount=calc;source='linked'}else if(!reg.src&&isv(o.paid)){amount=+o.paid;source='override'}else if(est!=null){amount=est;source='estimate'}else if(isv(reg.amount)){amount=+reg.amount;source='default'}
-  const paid=isv(o.paid)?+o.paid:null;const due=dueDate(reg,ym);
+  const paid=isv(o.paid)?+o.paid:credit&&amount===0?0:null;const due=dueDate(reg,ym);
   const bal=r2((amount||0)-(paid||0));
   let st;const td=todayStr();
   if(paid!=null&&bal<=0.004)st='Paid';
@@ -251,7 +252,7 @@ function resolve(reg,ym){
   else if(td>due)st='Overdue';
   else if(daysBetween(td,due)<=C().dueSoonDays)st='Due';
   else st='Outstanding';
-  return {reg,ym,o,calc,est,amount,source,paid,pd:o.pd||null,due,bal:st==='Paid'?0:bal,st,diff:isv(o.ov)&&calc!=null&&Math.abs(+o.ov-calc)>0.004,imported:!!o.imp};
+  return {reg,ym,o,calc,credit,est,amount,source,paid,pd:o.pd||null,due,bal:st==='Paid'?0:bal,st,diff:isv(o.ov)&&calc!=null&&Math.abs(+o.ov-calc)>0.004,imported:!!o.imp};
 }
 function regMonths(reg,upto){const out=[];const end=upto||curYM();for(let ym=reg.start;ym<=end;ym=addM(ym,1)){if(reg.end&&ym>reg.end)break;if(!reg.active&&!oblRec(reg.id,ym))continue;out.push(ym)}return out}
 function allObs(){const out=[];for(const reg of C().register)for(const ym of regMonths(reg))out.push(resolve(reg,ym));return out}
@@ -299,26 +300,33 @@ function carryForward(){
 /* ---------- body corporate total against the invoice ---------- */
 const hasBC=m=>['levy','utility'].every(id=>m.groups.some(g=>g.id===id));
 const bcRefuse=m=>m.groups.find(g=>g.id==='refuse'&&g.kind==='memo');
+// A credit on the Body Corporate account, entered as a positive amount, comes off what has to be paid.
+const bcCredit=(mid,ym)=>{const c=mrec(mid,ym)?.inv?.credit;return isv(c)?Math.abs(+c):0};
 const bcName=m=>propName(m.property)+' Body Corporate';
 function bcCheck(m,ym){
   const rg=bcRefuse(m);const groups=m.groups.filter(g=>g.id==='levy'||g.id==='utility'||(g===rg&&m.bcRefuse));
-  const total=groupsTotal(m.id,ym,groups.map(g=>g.id));const i=mrec(m.id,ym)?.inv?.bc;const inv=isv(i)?+i:null;
-  return {groups,total,inv,diff:inv==null?null:r2(inv-(total||0)),refuse:rg?gTotal(m.id,ym,rg):null};
+  const gross=groupsTotal(m.id,ym,groups.map(g=>g.id)),credit=bcCredit(m.id,ym);const total=gross==null?null:r2(gross-credit);const i=mrec(m.id,ym)?.inv?.bc;const inv=isv(i)?+i:null;
+  return {groups,total,credit,inv,diff:inv==null?null:r2(inv-(total||0)),refuse:rg?gTotal(m.id,ym,rg):null};
 }
 
 /* ---------- one Body Corporate line per property on a bank register ---------- */
-// Levies and utilities stay separate register accounts, so history, categories and due days are kept.
-// The bank page shows them as one total and splits a payment back over the accounts.
-const isBCReg=r=>{const m=r.src&&modDef(r.src.module);return !!m&&hasBC(m)&&r.src.groups.every(g=>g==='levy'||g==='utility')};
+// Levies and rates go off by debit order, so each is its own line. The Body Corporate line is what is left to pay by hand:
+// the statement total less the levies debit order and less any credit on the account.
+const isBCReg=r=>{const m=r.src&&modDef(r.src.module);return !!m&&hasBC(m)&&r.src.groups.every(g=>g==='utility')};
 function bankRows(bid){
   const rows=[];
   for(const r of C().register.filter(r=>r.bank===bid)){
     if(!isBCReg(r)){rows.push({reg:r,regs:[r]});continue}
     const m=modDef(r.src.module),id='bc:'+bid+':'+m.id;let row=rows.find(x=>x.reg.id===id);
-    if(!row)rows.push(row={bc:true,reg:{id,bank:bid,name:bcName(m),payee:'Levies and utilities',property:r.property,src:{module:m.id}},regs:[]});
+    if(!row)rows.push(row={bc:true,reg:{id,bank:bid,name:bcName(m),payee:'Total less debit orders and credit',property:r.property,src:{module:m.id}},regs:[]});
     row.regs.push(r);
   }
   return rows;
+}
+function bcWorking(m,ym){
+  const levy=groupsTotal(m.id,ym,['levy']),util=groupsTotal(m.id,ym,['utility']),credit=bcCredit(m.id,ym);
+  if(util==null)return '';
+  return 'Total '+fmt(r2((levy||0)+util))+(levy?', less levies debit order '+fmt(levy):'')+(credit?', less credit '+fmt(credit):'');
 }
 const partLabel=o=>o.reg.src.groups.map(g=>modDef(o.reg.src.module).groups.find(x=>x.id===g)?.label||g).join(', ');
 function resolveRow(row,ym){
@@ -330,7 +338,7 @@ function resolveRow(row,ym){
   const calc=sum('calc'),diff=parts.some(o=>o.diff);
   const src=wait.length===parts.length?'Awaiting bill':wait.length?'Not captured yet: '+wait.map(partLabel).join(', '):diff?'Differs from module ('+fmt(calc)+')':parts.some(o=>o.source==='estimate')?'Includes an estimate':parts.every(o=>o.source==='linked')?'From module':'Entered';
   const pd=[...new Set(parts.map(o=>o.pd).filter(Boolean))].sort();
-  return {reg:row.reg,ym,parts,calc,amount:sum('amount'),paid:sum('paid'),bal:r2(sum('bal')),st,diff,src,warn:diff||!!wait.length,
+  return {reg:row.reg,ym,parts,calc,how:diff||parts.some(o=>o.source!=='linked')?'':bcWorking(modDef(row.reg.src.module),ym),amount:sum('amount'),paid:sum('paid'),bal:r2(sum('bal')),st,diff,src,warn:diff||!!wait.length,
     due:(open.length?open:parts).map(o=>o.due).sort()[0],pd:pd[0]||null,pdText:pd.map(dShow).join(', '),imported:parts.some(o=>o.imported)};
 }
 // Spread a changed Body Corporate total over its accounts: [{o, paid}] for the accounts that change.
@@ -443,7 +451,7 @@ function payables(f){
   return '<section><div class="sh"><h3>Amounts payable, '+esc(ymLabel(ym))+'</h3></div><div class="pays">'+list.map(o=>{
     const ym=o.ym,mod=o.reg.src&&modDef(o.reg.src.module),wait=o.parts?o.parts.some(x=>x.amount==null):o.amount==null,est=o.source==='estimate';
     const carried=o.source==='linked'&&o.reg.src.groups.join()==='rates'&&mrec(mod.id,ym)?.pre?.rates;
-    const info=o.st==='Paid'?'Paid '+fmt(o.paid)+(o.pd?' on '+(o.pdText||dShow(o.pd)):''):(o.src||(est?'Estimate, not captured yet':carried?'Carried from '+MFULL[+addM(ym,-1).slice(5)-1]:srcLabel[o.source]))+' · '+dueText(o);
+    const info=o.st==='Paid'?'Paid '+fmt(o.paid)+(o.pd?' on '+(o.pdText||dShow(o.pd)):''):(o.how||o.src||(est?'Estimate, not captured yet':carried?'Carried from '+MFULL[+addM(ym,-1).slice(5)-1]:srcLabel[o.source]))+' · '+dueText(o);
     return '<div class="panel"><div class="nm">'+pdot(o.reg.property)+esc(muni(o)?propName(o.reg.property)+' municipality':o.reg.name)+(ym<cur&&o.st==='Scheduled'?', '+esc(MFULL[+ym.slice(5)-1])+' bill':'')+'</div><div class="amt">'+fmt(o.amount)+'</div><div>'+pill(o.st)+(o.reg.method==='Debit order'?' <span class="tag">Debit order</span>':'')+'</div><p class="tag'+(wait||est?' warn':'')+'">'+esc(info)+'</p>'+
       (wait&&mod?'<button class="sm" data-cap="'+esc(mod.id)+'|'+ym+'">Capture bill</button> ':'')+(wait&&mod&&o.amount==null?'':'<button class="sm" data-pay="'+esc(o.reg.id)+'|'+ym+'">'+(o.st==='Paid'?'Edit':!mod&&(wait||est)?'Capture bill':'Record payment')+'</button>')+'</div>'}).join('')+'</div></section>';
 }
@@ -500,7 +508,7 @@ const srcLabel={override:'Entered',linked:'From module',estimate:'Estimate',defa
 function oblTable(list,showMonth){
   if(!list.length)return '<p class="muted">No obligations match.</p>';
   return '<div class="scroll"><table class="stack"><thead><tr>'+(showMonth?'<th>Month</th>':'')+'<th>Account</th><th>Bank</th><th>Property</th><th>Due</th><th class="n">Payable</th><th class="n">Paid</th><th>Paid on</th><th class="n">Balance</th><th>Status</th><th></th></tr></thead><tbody>'+
-  list.map(o=>'<tr>'+(showMonth?'<td>'+esc(ymShort(o.ym))+'</td>':'')+'<td><b>'+esc(o.reg.name)+'</b><br><span class="tag">'+esc(o.reg.payee||'')+(o.reg.method?' · '+esc(o.reg.method):'')+'</span></td><td>'+esc(bankName(o.reg.bank))+'</td><td>'+pdot(o.reg.property)+esc(propName(o.reg.property))+'</td><td>'+esc(dShow(o.due))+'</td><td class="n">'+fmt(o.amount)+'<br><span class="tag'+(o.diff||o.warn?' warn':'')+'">'+esc(o.src||(o.diff?'Differs from module ('+fmt(o.calc)+')':srcLabel[o.source]))+'</span></td><td class="n">'+(o.paid!=null?fmt(o.paid):'')+'</td><td>'+(o.pd?esc(o.pdText||dShow(o.pd)):o.paid!=null&&o.imported?'<span class="tag">Imported, date not recorded</span>':'')+'</td><td class="n">'+(o.st==='Paid'?'':fmt(o.bal))+'</td><td>'+pill(o.st)+'</td><td><button class="sm" data-pay="'+esc(o.reg.id)+'|'+o.ym+'">'+(o.st==='Paid'?'Edit':'Record payment')+'</button></td></tr>').join('')+
+  list.map(o=>'<tr>'+(showMonth?'<td>'+esc(ymShort(o.ym))+'</td>':'')+'<td><b>'+esc(o.reg.name)+'</b><br><span class="tag">'+esc(o.reg.payee||'')+(o.reg.method?' · '+esc(o.reg.method):'')+'</span></td><td>'+esc(bankName(o.reg.bank))+'</td><td>'+pdot(o.reg.property)+esc(propName(o.reg.property))+'</td><td>'+esc(dShow(o.due))+'</td><td class="n">'+fmt(o.amount)+'<br><span class="tag'+(o.diff||o.warn?' warn':'')+'">'+esc(o.how||o.src||(o.diff?'Differs from module ('+fmt(o.calc)+')':srcLabel[o.source]))+'</span></td><td class="n">'+(o.paid!=null?fmt(o.paid):'')+'</td><td>'+(o.pd?esc(o.pdText||dShow(o.pd)):o.paid!=null&&o.imported?'<span class="tag">Imported, date not recorded</span>':'')+'</td><td class="n">'+(o.st==='Paid'?'':fmt(o.bal))+'</td><td>'+pill(o.st)+'</td><td><button class="sm" data-pay="'+esc(o.reg.id)+'|'+o.ym+'">'+(o.st==='Paid'?'Edit':'Record payment')+'</button></td></tr>').join('')+
   '</tbody></table></div>';
 }
 
@@ -567,10 +575,12 @@ function pgBank(bid){
   if(view==='month'){
     const list=rows.map(r=>resolveRow(r,ym)).filter(Boolean);
     const s=k=>r2(list.reduce((a,o)=>a+(o[k]||0),0));
+    // where the Body Corporate is paid by hand, keep its debit orders apart from what still has to be paid
+    const auto=list.filter(o=>o.reg.method==='Debit order'),hand=list.filter(o=>!auto.includes(o)),split=hand.some(o=>o.parts)&&auto.length>0;
     const sched=PAID_NEXT_MONTH.includes(bid),early=sched&&ym===curYM()?schedEarlier({bank:bid}):[];
-    h+='<div class="kpis"><div><b>'+fmt(s('amount'))+'</b><span>Total payable</span></div><div class="ok"><b>'+fmt(r2(list.reduce((a,o)=>a+(o.paid||0),0)))+'</b><span>Paid</span></div><div><b>'+fmt(s('bal'))+'</b><span>Still to pay</span></div>'+(early.length?'<div><b>'+fmt(r2(early.reduce((a,o)=>a+o.bal,0)))+'</b><span>Scheduled from earlier months</span></div>':'')+'<div class="'+(list.some(o=>o.st==='Overdue')?'bad':'')+'"><b>'+list.filter(o=>o.st==='Overdue').length+'</b><span>Overdue</span></div></div>';
+    h+='<div class="kpis"><div><b>'+fmt(s('amount'))+'</b><span>Total payable</span></div>'+(split?'<div><b>'+fmt(r2(hand.reduce((a,o)=>a+(o.amount||0),0)))+'</b><span>To pay yourself</span></div><div><b>'+fmt(r2(auto.reduce((a,o)=>a+(o.amount||0),0)))+'</b><span>Debit orders</span></div>':'')+'<div class="ok"><b>'+fmt(r2(list.reduce((a,o)=>a+(o.paid||0),0)))+'</b><span>Paid</span></div><div><b>'+fmt(s('bal'))+'</b><span>Still to pay</span></div>'+(early.length?'<div><b>'+fmt(r2(early.reduce((a,o)=>a+o.bal,0)))+'</b><span>Scheduled from earlier months</span></div>':'')+'<div class="'+(list.some(o=>o.st==='Overdue')?'bad':'')+'"><b>'+list.filter(o=>o.st==='Overdue').length+'</b><span>Overdue</span></div></div>';
     if(early.length)h+='<h3>Scheduled to be paid, earlier bills</h3>'+oblTable(early,true)+'<h3 style="margin-top:22px">'+esc(ymLabel(ym))+' bills</h3>';
-    h+=oblTable(list,false);
+    h+=split?'<h3>To pay yourself</h3>'+oblTable(hand,false)+'<h3 style="margin-top:22px">Debit orders</h3>'+oblTable(auto,false):oblTable(list,false);
     if(sched)h+='<p class="tag">Bills on this account are paid on the 1st of the following month. They stay scheduled until you record the payment.</p>';
     h+='<p class="tag">Obligations are created automatically on the 1st of each month for every active account in the register. Amounts linked to a module update when you capture that month\'s bill. Change the register under <a href="#settings">Settings</a>.</p>';
   }else{
@@ -599,9 +609,9 @@ function bcPanel(m,ym){
     if(rg&&c.refuse&&Math.abs(c.diff-(m.bcRefuse?-c.refuse:c.refuse))<0.005)res+='<p class="tag">The difference is exactly the refuse amount. '+(m.bcRefuse?'Untick':'Tick')+' the refuse box if refuse is '+(m.bcRefuse?'not ':'')+'on this invoice.</p>'}
   return '<div class="panel bc"><h3>'+esc(bcName(m))+' total</h3><table style="margin-top:8px"><tbody>'+
     c.groups.map(g=>{const t=gTotal(m.id,ym,g);return '<tr><td>'+esc(g===rg?'Refuse':g.label)+'</td><td class="n">'+(t==null?'<span class="tag">not captured yet</span>':fmt(t))+'</td></tr>'}).join('')+
-    '<tr class="tot"><td>Total for '+esc(ymLabel(ym))+'</td><td class="n">'+fmt(c.total)+'</td></tr></tbody></table>'+
+    '<tr><td>Less credit on the account</td><td class="n">'+(c.credit?'-'+fmt(c.credit):'–')+'</td></tr><tr class="tot"><td>Total for '+esc(ymLabel(ym))+'</td><td class="n">'+fmt(c.total)+'</td></tr></tbody></table>'+
     (rg?'<label class="chk" style="margin:10px 0"><input type="checkbox" data-bcref="'+esc(m.id)+'"'+(m.bcRefuse?' checked':'')+'>Refuse is on this invoice</label>':'')+
-    '<label style="margin-top:10px">Total on the statement or invoice'+cellInput(m.id,ym,'bc',c.inv,'inv','Invoice total')+'</label><div aria-live="polite">'+res+'</div></div>';
+    '<label style="margin-top:10px">Credit on the account'+cellInput(m.id,ym,'credit',mrec(m.id,ym)?.inv?.credit,'inv','Credit on the account')+'</label><p class="tag">Comes off the amount to pay on the bank page. Leave it blank if the credit is already in an adjustment line.</p><label style="margin-top:10px">Total on the statement or invoice'+cellInput(m.id,ym,'bc',c.inv,'inv','Invoice total')+'</label><div aria-live="polite">'+res+'</div></div>';
 }
 function tenantPanel(m,ym){
   const t=tenantInvoice(m,ym),adj=mrec(m.id,ym)?.adj?.utility;
@@ -700,7 +710,7 @@ function pgModYear(mid){
   }
   h+='<tr class="grand"><td>Total expenses</td>'+grand.map(t=>'<td class="n">'+(t?fmtN(t):'')+'</td>').join('')+'<td class="n">'+fmtN(grand.reduce((a,b)=>a+b,0))+'</td></tr>';
   if(m.groups.some(g=>g.kind==='income'))h+='<tr class="sub"><td>Income less expenses</td>'+ms.map((x,i)=>'<td class="n">'+(inc[i]||grand[i]?fmtN(inc[i]-grand[i]):'')+'</td>').join('')+'<td class="n">'+fmtN(inc.reduce((a,b)=>a+b,0)-grand.reduce((a,b)=>a+b,0))+'</td></tr>';
-  if(hasBC(m)){const cs=ms.map(x=>bcCheck(m,x));h+='<tr class="g"><td colspan="14"><span class="gl">'+esc(bcName(m))+' check</span></td></tr><tr class="sub"><td>Body Corporate total'+(m.bcRefuse?' incl. refuse':'')+'</td>'+cs.map(c=>'<td class="n">'+(c.total!=null?fmtN(c.total):'')+'</td>').join('')+'<td class="n">'+fmtN(cs.reduce((a,c)=>a+(c.total||0),0))+'</td></tr><tr><td>Total on invoice</td>'+ms.map((x,i)=>cell(x,'bc',cs[i].inv,'inv','Invoice total')).join('')+'<td></td></tr><tr><td>Difference</td>'+cs.map(c=>'<td class="n">'+(c.diff==null?'':Math.abs(c.diff)<0.005?'<span class="pill st-Paid">Balances</span>':'<span class="pill st-Overdue">'+fmtN(c.diff)+'</span>')+'</td>').join('')+'<td></td></tr>'}
+  if(hasBC(m)){const cs=ms.map(x=>bcCheck(m,x));h+='<tr class="g"><td colspan="14"><span class="gl">'+esc(bcName(m))+' check</span></td></tr><tr class="sub"><td>Body Corporate total'+(m.bcRefuse?' incl. refuse':'')+' less credit</td>'+cs.map(c=>'<td class="n">'+(c.total!=null?fmtN(c.total):'')+'</td>').join('')+'<td class="n">'+fmtN(cs.reduce((a,c)=>a+(c.total||0),0))+'</td></tr><tr><td>Credit on the account</td>'+ms.map(x=>cell(x,'credit',mrec(mid,x)?.inv?.credit,'inv','Credit on the account')).join('')+'<td></td></tr><tr><td>Total on invoice</td>'+ms.map((x,i)=>cell(x,'bc',cs[i].inv,'inv','Invoice total')).join('')+'<td></td></tr><tr><td>Difference</td>'+cs.map(c=>'<td class="n">'+(c.diff==null?'':Math.abs(c.diff)<0.005?'<span class="pill st-Paid">Balances</span>':'<span class="pill st-Overdue">'+fmtN(c.diff)+'</span>')+'</td>').join('')+'<td></td></tr>'}
   if(m.info?.length){h+='<tr class="g"><td colspan="14"><span class="gl">Meter readings and billing details</span></td></tr>';for(const l of m.info)h+='<tr><td>'+esc(l.label)+'</td>'+ms.map(x=>cell(x,l.id,mrec(mid,x)?.i?.[l.id],'i',l.label)).join('')+'<td></td></tr>';
     if(m.info.some(l=>l.id==='wend'))h+='<tr><td><i>Water used (kl)</i></td>'+ms.map(x=>{const r=mrec(mid,x)?.i;const k=r&&isv(r.wend)&&isv(r.wstart)?r2(r.wend-r.wstart):null;return '<td class="n">'+(k!=null?k:'')+'</td>'}).join('')+'<td></td></tr>'}
   h+='<tr><td>Notes</td>'+ms.map(x=>'<td><input class="txt" id="c-'+mid+'-'+x+'-note" data-cell="'+mid+'|'+x+'|note|note" value="'+esc(mrec(mid,x)?.note||'')+'" title="'+esc(mrec(mid,x)?.note||'')+'" aria-label="Note '+x+'"></td>').join('')+'<td></td></tr>';
@@ -836,7 +846,7 @@ V.addEventListener('change',e=>{const t=e.target;
     const old=kind==='note'?rec.note??null:rec[kind]?.[key]??null;if(old===val)return;
     const patch=kind==='note'?{note:val}:{[kind]:{[key]:val}};if(kind==='v'&&rec.pre?.[key])patch.pre={[key]:null};
     persist('mod/'+mid+'_'+y,{module:mid,year:+y,m:{[mm]:patch}});
-    const m=modDef(mid);const lbl=kind==='adj'?'Adjustment: '+(m.groups.find(g=>g.id===key)?.label||key):kind==='note'?'Note':kind==='inv'?'Body Corporate invoice total':(m.groups.flatMap(g=>g.lines).concat(m.info||[]).find(l=>l.id===key)?.label||key);
+    const m=modDef(mid);const lbl=kind==='adj'?'Adjustment: '+(m.groups.find(g=>g.id===key)?.label||key):kind==='note'?'Note':kind==='inv'?(key==='credit'?'Body Corporate credit':'Body Corporate invoice total'):(m.groups.flatMap(g=>g.lines).concat(m.info||[]).find(l=>l.id===key)?.label||key);
     audit(m.name,ymLabel(ym),lbl,old,val);settle();return}
   if(t.dataset.set){const c=C();const path=t.dataset.set.split('.');let o=c;for(const p of path.slice(0,-1))o=o[p];const k=path[path.length-1];let v=k==='tariffName'?t.value.trim():parseNum(t.value);if(v==null||v===undefined){toast('Please enter a number.');render();return}if(k==='vatRate')v=v/100;const old=o[k];if(old===v)return;o[k]=v;audit('Settings',t.dataset.set,'changed',old,v);persistSet('cfg/main');render();return}
   if(t.dataset.band){const [i,k]=t.dataset.band.split('|');const b=C().water.bands[+i];const v=parseNum(t.value);if(v===undefined||(k==='rate'&&v==null)){toast('Please enter a number.');render();return}const old=b[k];b[k]=v;audit('Settings','Water tariff band '+(+i+1),k,old,v);persistSet('cfg/main');render();return}
@@ -878,7 +888,7 @@ function xlsx(y){const X=window.XLSX;const wb=X.utils.book_new();const ms=[...Ar
   add('Per property',[['Property',...MN,'Year'],...props.map(p=>{const v=ms.map(ym=>r2(spend({...UI.f,prop:'',bank:'',cat:''},ym)[p]||0));return [propName(p==='general'?'':p),...v,r2(v.reduce((a,b)=>a+b,0))]})]);
   for(const b of C().banks){const rows=[['Account',...MN,'Year']];const tot=ms.map(()=>0);for(const r of bankRows(b.id)){const v=ms.map((m,i)=>{const a=m<=curYM()?resolveRow(r,m)?.amount??null:null;tot[i]+=a||0;return a});rows.push([r.reg.name,...v,r2(v.reduce((a,b)=>a+(b||0),0))])}rows.push(['Total',...tot.map(r2),r2(tot.reduce((a,b)=>a+b,0))]);add(b.name,rows)}
   for(const m of C().modules){const rows=[[m.name,...MN,'Year']];for(const g of m.groups){rows.push([g.label+(g.vat?' (lines excl. VAT)':'')]);for(const l of g.lines){const v=ms.map(x=>{const a=mrec(m.id,x)?.v?.[l.id];return isv(a)?+a:null});rows.push(['  '+l.label,...v,r2(v.reduce((a,b)=>a+(b||0),0))])}const av=ms.map(x=>{const a=mrec(m.id,x)?.adj?.[g.id];return isv(a)?+a:null});if(av.some(x=>x!=null))rows.push(['  Adjustment',...av,r2(av.reduce((a,b)=>a+(b||0),0))]);const t=ms.map(x=>gTotal(m.id,x,g));rows.push([g.label+' total',...t,r2(t.reduce((a,b)=>a+(b||0),0))])}
-    if(hasBC(m)){const cs=ms.map(x=>bcCheck(m,x));rows.push(['Body Corporate total'+(m.bcRefuse?' incl. refuse':''),...cs.map(c=>c.total),r2(cs.reduce((a,c)=>a+(c.total||0),0))],['Total on invoice',...cs.map(c=>c.inv)],['Difference',...cs.map(c=>c.diff)])}
+    if(hasBC(m)){const cs=ms.map(x=>bcCheck(m,x));rows.push(['Credit on the account',...cs.map(c=>c.credit||null)],['Body Corporate total'+(m.bcRefuse?' incl. refuse':'')+' less credit',...cs.map(c=>c.total),r2(cs.reduce((a,c)=>a+(c.total||0),0))],['Total on invoice',...cs.map(c=>c.inv)],['Difference',...cs.map(c=>c.diff)])}
     if(m.info)for(const l of m.info)rows.push([l.label,...ms.map(x=>{const a=mrec(m.id,x)?.i?.[l.id];return isv(a)?+a:null})]);rows.push(['Notes',...ms.map(x=>mrec(m.id,x)?.note||'')]);add(m.short||m.name,rows)}
   add('Prepaid',[['Date','Amount','kWh','Charges','Per kWh','Note'],...[...S.prepaid.buys].sort((a,b)=>a.date.localeCompare(b.date)).map(b=>[b.date,+b.amount,+b.units,+b.charges||0,b.units?r2(b.amount/b.units):null,b.note||'']),[],['Balance reading date','kWh left','Note'],...[...S.prepaid.bals].sort((a,b)=>a.date.localeCompare(b.date)).map(b=>[b.date,+b.kwh,b.note||''])]);
   add('Water',[['Bill month','Start','End','kl used','Days','Tariff estimate','Water billed','Above alert'],...waterBills(y).filter(x=>x.kl!=null).map(x=>[x.ym,+x.start,+x.end,x.kl,x.days??null,x.cost,x.billed,x.alert?'Yes':'No']),[],['Reading date','Reading (kl)','Used','Days','Per 30 days','Note'],...readingsCalc().map(r=>[r.date,+r.reading,r.used??null,r.days??null,r.per30??null,r.note||''])]);
